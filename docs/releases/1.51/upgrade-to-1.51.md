@@ -19,7 +19,7 @@
     - [ai-dial-analytics-enrichment-runner](#ai-dial-analytics-enrichment-runner-0240-rc0)
     - [ai-dial-analytics-mcp](#ai-dial-analytics-mcp-0240-rc0)
     - [ai-dial-scheduler](#ai-dial-scheduler-040-rc0)
-    - [ai-dial-openapi-to-mcp](#ai-dial-openapi-to-mcp-022)
+    - [ai-dial-openapi-to-mcp](#ai-dial-openapi-to-mcp-030-rc0)
     - [ai-dial-adapter-openai](#ai-dial-adapter-openai-0470-rc0)
     - [ai-dial-adapter-vertexai](#ai-dial-adapter-vertexai-0430-rc0)
     - [ai-dial-model-provider](#ai-dial-model-provider-020-rc0)
@@ -56,7 +56,7 @@
    - ai-dial-admin-deployment-manager-backend: `0.24.0-rc.0`
    - ai-dial-admin-evaluation-framework-backend: `0.7.0-rc.0`
    - ai-dial-admin-evaluation-metrics: `0.5.0-rc.0`
-   - ai-dial-openapi-to-mcp: `0.2.2`
+   - ai-dial-openapi-to-mcp: `0.3.0-rc.0`
    - ai-dial-scheduler: `0.4.0-rc.0`
 
 ## Before upgrade
@@ -117,6 +117,20 @@ Static settings can also be set through an environment variable named `aidial.` 
 - **OpenAPI spec** is served anonymously at `GET /openapi.yaml`. Allow that path on the ingress if you expose it (#2332)
 - **External services** support dynamic client registration and PKCE. DCR registers only `toolsets.security.allowedRedirectUris`, so that list must be set (#2311)
 
+##### Additional changes
+
+> [!NOTE]
+> Added by the release agent from the component release notes. Review and move into the sections above.
+
+- **Unit approvers can self-approve publication requests** — Approvers can now approve or reject their own publication requests into their unit; review approval workflows/policies since self-approval is now permitted (#2267).
+- **Unit editors/admins lose ability to modify application interceptors** — Only DIAL admins may add, remove or reorder application interceptors now; unit editors/admins should expect interceptor-change saves to fail or no-op (#2271).
+- **Recreate external services registered before `toolsets.security.allowedRedirectUris` was updated** — If a service was registered before the list was updated with a new URI, delete and re-create it, since `discovery_url` can't be changed on a client Core already registered.
+- **Do not roll back to 0.50.6 after using `discovery_url`/PKCE fields** — Once data is written by 0.50.7, 0.50.6 returns 400 for applications whose external service stores `discovery_url`, drops stored PKCE verifiers, and fails to start on a config containing `discovery_url`; verify no such data exists before any rollback.
+- **Plugin API library renamed to `com.epam.aidial:aidial-core-plugin-api`** — Update custom plugin build dependencies to the new coordinates before rebuilding plugins for this release (#2290).
+- **Writes that would keep an undecryptable secret are now refused with 400** — Entities with an unreadable stored secret can be repaired, but a write that would keep the unreadable secret is now refused with 400 naming the field to resend; update clients to handle this new error (#2281).
+- **PKCE must be explicitly re-enabled for services saved before this release** — Services saved on 0.50.6 with `code_challenge_method` keep signing in without PKCE even after upgrade; re-set `code_challenge_method` (clear it, then set `S256`) to actually turn PKCE on.
+- **Analytics log now includes budget information** — Update downstream analytics consumers/dashboards for the new budget fields added to the analytics log (#2308).
+
 ---
 
 #### ai-dial-admin-backend `0.24.0-rc.0`
@@ -172,6 +186,16 @@ Static settings can also be set through an environment variable named `aidial.` 
 - **[Preview] `Run with model` in LLM enrichment preview** needs ai-dial-analytics-enrichment-runner `0.24` and ai-dial-analytics `0.24` (contract `7`). A run can take several minutes, so every ingress or proxy in front of the admin panel and `DIAL_ANALYTICS_RUNNER_API_URL` must allow long requests. Each run counts towards the pipeline's daily spend budget (#5695)
 - **Sessions source** is now set in System Properties → `Sessions source` and stored by ADAS under `/v1/settings/sessions-source` (needs ai-dial-analytics `0.24`). Reading needs `SETTINGS_READ`, saving `SETTINGS_WRITE`; a `roles-mapping` that lists raw privileges must add them (#5509)
 - **Session ratings** are read from enrichments with `rate_pos_count`, `rate_zero_count` and `rate_neg_count` instead of the `response_ratings` table; without such enrichments ratings are hidden (#5509)
+
+##### Additional changes
+
+> [!NOTE]
+> Added by the release agent from the component release notes. Review and move into the sections above.
+
+- **Analytics role-keyed table API** — Deploy an Analytics service that supports the role-keyed table access API; the old grants and row-policy endpoints are no longer used, saved chart configs must accept `y_field` arrays and `chart.legend`, and input token budgets plus selective access export/import need Analytics `0.24` support.
+- **Session ratings enrichment placement** — Provide the ratings enrichment on both the Sessions base table and `dial_usage_log` (grained by `response_id`) for span/trace feedback, and keep `comment_sample` sensitive while leaving the counts non-sensitive.
+- **Router alias Core requirements** — Router alias targets need DIAL Core #2286 and stored alias default headers need DIAL Core #2309 on every Core pod; older Core versions reject these fields.
+- **HTTP telemetry semantic convention change** — `@opentelemetry/instrumentation-http` now emits only stable semantic conventions, so any external queries or dashboards depending on legacy HTTP attributes must be updated since `OTEL_SEMCONV_STABILITY_OPT_IN` no longer selects legacy or duplicate output.
 
 ---
 
@@ -244,6 +268,14 @@ No new environment variables, configuration changes or database migrations.
 - **Changed** — assembled streaming responses keep `choices[0].message.custom_fields`; extracted response columns can change for streaming deployments #318 (#319, #329)
 - **Breaking** — eval-summary CSV export and `GET /api/v1/analytics/eval-summaries/export/preview` return `createdAt` / `computedAt` as ISO 8601 UTC strings instead of epoch ms. Results import accepts both #23 (#322, #326)
 
+##### Additional changes
+
+> [!NOTE]
+> Added by the release agent from the component release notes. Review and move into the sections above.
+
+- **Tracing structure change** — `eval.testcase.execute` and `eval.testcase.metrics` are now separate short root traces linked to `eval.run` instead of a single parent-child waterfall; update any tracing dashboards or alerting that assumed the old structure (#290, #300, #302)
+- **Migration DDL privileges** — the service account running Flyway needs DDL privileges on both schemas to apply `V1.23__CreateRunPassCountsTable.sql`; verify the account's permissions before upgrading (#316)
+
 ---
 
 #### ai-dial-chat `1.4.0-rc.2`
@@ -314,6 +346,18 @@ No new environment variables, configuration changes or database migrations.
 - **Usage history (`ANALYTICS_URL`)** — needs ai-dial-analytics `0.24` with `SECURITY_MODE=oidc` for the same identity providers, `logging-key` / `logging-salt` equal to DIAL Core's `loggingKey` / `loggingSalt`, and a `read` grant on `dial_usage_log` for `*` with row filter `user_hash = caller.user_hash` (#9928, #9939, #10025)
 - **`SPENDING_LIMITS_MODE`** — `shadow` / `enforce` take effect only with a DIAL Core whose usage response includes `costObject` (epam/ai-dial-core#2284) (#9894)
 
+##### Additional changes
+
+> [!NOTE]
+> Added by the release agent from the component release notes. Review and move into the sections above.
+
+- **Hidden models return 404 on their routes** — with `HIDDEN_ENTITY_TAGS` set, `GET /api/v1/models` and `GET /api/v1/model-catalog` omit tagged models and their `/{modelName}` routes answer `404`; integrations that call those routes directly must account for this (#9882).
+- **New org-unit copy endpoint** — with `ORG_UNITS_ENABLED`, users can now write straight into a unit folder through the new `POST /api/v1/catalog/:entityType/:entityId/copy-to-org-unit`; integrations managing org folders should account for this endpoint (#9887, #9954, #9987).
+- **Skill upload limits are now configurable** — set `SKILL_UPLOAD_MAX_FILES`, `SKILL_FILE_UPLOAD_MAX_BYTES` and `SKILL_UPLOAD_MAX_TOTAL_BYTES` to replace the previous fixed 100 files, 1 MiB and 16 MiB limits (#9988, #9999).
+- **Scheduled tasks now send a timezone** — create and update send local wall time with an IANA `timezone` instead of a browser-converted UTC time, so DIAL Scheduler must evaluate `timezone`; tasks saved before the upgrade open as `UTC` with unchanged run times (#9873).
+- **Publish now validates the version string** — a publish request whose version holds characters other than letters, digits and `_ . + -` gets `400`, and a taken publish path answers `409` with `code: target-exists`; integrations that publish programmatically must conform (#9856, #9917).
+- **CSP now whitelists specific inline scripts by hash** — `script-src` lists `sha256-…` sources for the inlined theme-paint and boot-prefetch scripts in both the enforced and report-only policy; operators enforcing a custom CSP should verify compatibility (#9974, #9982).
+
 ---
 
 #### ai-dial-chat-themes `0.23.0`
@@ -323,6 +367,13 @@ No new environment variables, configuration changes or database migrations.
 
 > [!NOTE]
 > Custom `config.json` files should add the new color tokens `text-control-inverted-hover`, `text-control-inverted-active`, `text-control-inverted-disabled`, `stroke-inverted-focus` (#177) and the image keys `user-profile-logo-light` / `user-profile-logo-dark` (#178). Missing keys fall back to built-in values.
+
+##### Additional changes
+
+> [!NOTE]
+> Added by the release agent from the component release notes. Review and move into the sections above.
+
+- **Unprivileged nginx image may require security/port updates** — Since nginx-unprivileged images typically run as a non-root user and listen on a different default port, review and update Kubernetes/Docker security contexts, port mappings, and capability settings to match the new image (#184).
 
 ---
 
@@ -368,6 +419,18 @@ No new environment variables, configuration changes or database migrations.
 ##### Projects [Preview]
 
 Projects work only with `ENABLE_PREVIEW_FEATURES=true`. The app needs resource dependencies on `projects/{current-user}/` (`READ` and `WRITE`) approved in the Admin UI under Resource Dependencies; without them project chats fail with 403 `project_access_denied`. See [CONFIGURATION.md — Projects](https://github.com/epam/ai-dial-quickapps-backend/blob/0.15.0-rc.0/CONFIGURATION.md#projects) (#723, #726, #727, #738).
+
+##### Additional changes
+
+> [!NOTE]
+> Added by the release agent from the component release notes. Review and move into the sections above.
+
+- **Discovered tools persist across turns** — With `tool_discovery.enabled: true`, discovered tool names are kept in `custom_content.state["discovered_tools"]`, and a call to a deferred tool that hasn't been discovered is rejected; conversations started before the upgrade may hit one such rejection before the model re-runs the search (#755).
+- **Tool search response format changed** — `internal_tool_search` now gives the model tool names only (`["name", ...]`) instead of `{name, description}` objects, which may break clients expecting the previous format (#713).
+- **"Deployment parameters" warning removed from monitoring** — The orchestrator no longer shows a *Deployment parameters* warning in the *Initialization issues* stage for an unsupported `reasoning_effort`; it's now only logged, so update any dashboards or alerts that relied on that warning (#763).
+- **Tool-call result offload requires file tools** — Offload needs the `read_lines` and `search` file tools; without either it is disabled and an initialization issue is raised, so verify apps expose both tools if offload is expected to work (#772).
+- **File-path and permission handling changes affect all chats** — `projects/` paths are now reserved for DIAL project resources instead of home-relative files, and file-tool `403` responses use permission-error fallback instead of invalid-parameter retry guidance; this applies to every chat, not just project chats, even though existing permissions are unchanged (#726, #727).
+- **Set `required: false` on project resource dependencies** — When declaring `resourceDependencies` for project chats in DIAL Core, use `required: false` so missing consent doesn't block ordinary chats; marking them `required: true` can cause Core to reject ordinary chats when consent is missing (#726, #727).
 
 ---
 
@@ -477,7 +540,7 @@ Upgrade together with ADAS 0.24 (contract `4` → `7`): scale the runner to 0, d
 
 ---
 
-#### ai-dial-openapi-to-mcp `0.2.2`
+#### ai-dial-openapi-to-mcp `0.3.0-rc.0`
 
 ##### New environment variables
 
@@ -489,6 +552,13 @@ Upgrade together with ADAS 0.24 (contract `4` → `7`): scale the runner to 0, d
 ##### Behavioral changes
 
 - **Tool results** carry the whole HTTP response: text bodies as text, binary bodies as base64, status and selected headers in `_meta["dial.epam.com/response"]` and a final `HTTP <code>; ...` text block (#27)
+
+##### Additional changes
+
+> [!NOTE]
+> Added by the release agent from the component release notes. Review and move into the sections above.
+
+- **Health/readiness + telemetry endpoints** — new `/health` and `/ready` endpoints plus OpenTelemetry metrics/traces/logs are now exposed; operators should wire these into monitoring/alerting and load balancer health checks (#14)
 
 ---
 
