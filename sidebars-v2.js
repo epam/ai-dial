@@ -1172,6 +1172,11 @@ const allSections = [
             },
             {
               "type": "doc",
+              "id": "administering-dial-new/artifacts/projects",
+              "label": "Projects"
+            },
+            {
+              "type": "doc",
               "id": "administering-dial-new/artifacts/files",
               "label": "Files"
             },
