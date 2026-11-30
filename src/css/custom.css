@@ -146,6 +146,11 @@ h5 {
   font-size: 1.125rem;
 }
 
+/* Expanded <details>: keep the blue border, drop the blue fill so tables inside stay readable. */
+.theme-doc-markdown details.alert--info[open] {
+  background-color: transparent;
+}
+
 /* DIAL Chat User Guide: the two lowest heading levels read as bold paragraph text. */
 html[class*="docs-doc-id-chat-user-guide-new/"] .theme-doc-markdown h5,
 html[class*="docs-doc-id-chat-user-guide-new/"] .theme-doc-markdown h6 {
