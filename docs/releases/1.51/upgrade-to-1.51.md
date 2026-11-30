@@ -517,6 +517,9 @@ Upgrade together with ADAS 0.24 (contract `4` → `7`): scale the runner to 0, d
 > [!IMPORTANT]
 > **New component in the DIAL release.** A scheduling service that runs DIAL applications and HTTP targets on cron and date triggers, as the user who created the schedule; exposes a REST API and an MCP endpoint. One image, `epam/ai-dial-scheduler`, runs as three services selected by `SERVICE`: `migrations`, `api` (port `5000`) and `worker`. See the [README](https://github.com/epam/ai-dial-scheduler/blob/0.4.0-rc.0/README.md) and the [deployment guide](https://github.com/epam/ai-dial-scheduler/blob/0.4.0-rc.0/documentation/deployment/deployment.md).
 
+> [!IMPORTANT]
+> **Image moved from a private to a public registry.** Starting with `0.4.0`, the image is published publicly as `epam/ai-dial-scheduler` (Docker Hub) and `ghcr.io/epam/ai-dial-scheduler`. Up to `0.3.1` it was available only from a private internal registry, which no longer receives new versions. Existing installations must update `image.repository`, not only `image.tag`; the pull secret for the private registry is no longer needed.
+
 - **Dependencies:** PostgreSQL. In DIAL: create an app API key with a role that can access `dial_scheduler`, import `scheduler-app-definition.json` as an application, grant admin consent for the `dial-native` external service. Users must enable offline credentials in DIAL Chat before creating schedules.
 - **Worker:** run exactly one replica with the `Recreate` strategy — extra workers run jobs twice.
 
