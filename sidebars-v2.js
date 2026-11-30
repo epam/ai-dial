@@ -169,34 +169,92 @@ const allSections = [
               "label": "Overview"
             },
             {
-              "type": "doc",
-              "id": "understand-dial/security-and-governance/authentication-and-access-control",
-              "label": "Authentication and access control"
+              "type": "category",
+              "label": "Security architecture",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/security-architecture/deployment-model",
+                  "label": "Deployment model"
+                },
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/security-architecture/threat-model",
+                  "label": "Threat model"
+                },
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/security-architecture/defense-in-depth",
+                  "label": "Defense in depth"
+                },
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/security-architecture/shared-responsibility",
+                  "label": "Shared responsibility"
+                }
+              ]
             },
             {
-              "type": "doc",
-              "id": "understand-dial/security-and-governance/authorization-rules-and-spaces",
-              "label": "Authorization rules and spaces"
+              "type": "category",
+              "label": "Platform controls",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/platform-controls/authentication-and-access-control",
+                  "label": "Authentication and access control"
+                },
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/platform-controls/authorization-rules-and-spaces",
+                  "label": "Authorization rules and spaces"
+                },
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/platform-controls/public-and-private-access",
+                  "label": "Public and private access"
+                },
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/platform-controls/access-control-reference",
+                  "label": "Access control reference"
+                },
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/platform-controls/usage-limits-and-cost-control",
+                  "label": "Usage limits and cost control"
+                },
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/platform-controls/data-protection-and-isolation",
+                  "label": "Data protection and isolation"
+                },
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/platform-controls/data-handling-and-privacy",
+                  "label": "Data handling and privacy"
+                }
+              ]
             },
             {
-              "type": "doc",
-              "id": "understand-dial/security-and-governance/public-and-private-access",
-              "label": "Public and private access"
-            },
-            {
-              "type": "doc",
-              "id": "understand-dial/security-and-governance/access-control-reference",
-              "label": "Access control reference"
-            },
-            {
-              "type": "doc",
-              "id": "understand-dial/security-and-governance/usage-limits-and-cost-control",
-              "label": "Usage limits and cost control"
-            },
-            {
-              "type": "doc",
-              "id": "understand-dial/security-and-governance/data-protection-and-isolation",
-              "label": "Data protection and isolation"
+              "type": "category",
+              "label": "Secure development",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/secure-development/secure-development-lifecycle",
+                  "label": "Secure development lifecycle"
+                },
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/secure-development/container-images",
+                  "label": "Container images"
+                },
+                {
+                  "type": "doc",
+                  "id": "understand-dial/security-and-governance/secure-development/vulnerability-disclosure",
+                  "label": "Vulnerability disclosure"
+                }
+              ]
             }
           ]
         }
