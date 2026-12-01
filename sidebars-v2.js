@@ -255,6 +255,11 @@ const allSections = [
                   "label": "Vulnerability disclosure"
                 }
               ]
+            },
+            {
+              "type": "doc",
+              "id": "understand-dial/security-and-governance/compliance-and-legal-faq",
+              "label": "Compliance and legal FAQ"
             }
           ]
         }
@@ -1308,6 +1313,16 @@ const allSections = [
             },
             {
               "type": "doc",
+              "id": "administering-dial-new/governance/policies",
+              "label": "Policies"
+            },
+            {
+              "type": "doc",
+              "id": "administering-dial-new/governance/policy-assignments",
+              "label": "Policy Assignments"
+            },
+            {
+              "type": "doc",
               "id": "administering-dial-new/governance/publications-and-review",
               "label": "Approvals"
             },
@@ -1320,11 +1335,6 @@ const allSections = [
               "type": "doc",
               "id": "administering-dial-new/governance/usage-limits-and-cost-control",
               "label": "Usage limits and cost control"
-            },
-            {
-              "type": "doc",
-              "id": "administering-dial-new/governance/compliance-and-legal-faq",
-              "label": "Compliance and legal FAQ"
             },
           ]
         },
