@@ -32,15 +32,15 @@
    - dial-extension: `-`
    - dial-admin: `-`
 2. Main components versions:
-   - ai-dial-adapter-bedrock: `0.47.0-rc.0`
-   - ai-dial-adapter-openai: `0.47.0-rc.0`
-   - ai-dial-adapter-vertexai: `0.43.0-rc.0`
+   - ai-dial-adapter-bedrock: `0.47.0-rc.1`
+   - ai-dial-adapter-openai: `0.47.0-rc.1`
+   - ai-dial-adapter-vertexai: `0.43.0-rc.1`
    - ai-dial-adapter-dial: `0.22.0-rc.0`
    - ai-dial-chat-themes: `0.23.0`
-   - ai-dial-chat: `1.4.0-rc.2`
-   - ai-dial-core: `0.51.0-rc.0`
+   - ai-dial-chat: `1.4.0-rc.9`
+   - ai-dial-core: `0.51.0-rc.1`
    - ai-dial-analytics-realtime: `0.31.0-rc.0`
-   - ai-dial-analytics: `0.24.0-rc.0`
+   - ai-dial-analytics: `0.24.0-rc.1`
    - ai-dial-analytics-enrichment-runner: `0.24.0-rc.0`
    - ai-dial-analytics-mcp: `0.24.0-rc.0`
    - ai-dial-model-provider: `0.2.0-rc.0`
@@ -49,14 +49,14 @@
    - ai-dial-code-interpreter: `0.2.0`
    - ai-dial-app-controller: `0.5.1`
    - ai-dial-app-builder-python: `0.1.0`
-   - ai-dial-quickapps-backend: `0.15.0-rc.0`
+   - ai-dial-quickapps-backend: `0.15.0-rc.1`
    - ai-dial-quickapps-frontend: `0.5.0-rc.0`
    - ai-dial-admin-backend: `0.24.0-rc.0`
-   - ai-dial-admin-frontend: `0.24.0-rc.0`
-   - ai-dial-admin-deployment-manager-backend: `0.24.0-rc.0`
-   - ai-dial-admin-evaluation-framework-backend: `0.7.0-rc.0`
+   - ai-dial-admin-frontend: `0.24.0-rc.3`
+   - ai-dial-admin-deployment-manager-backend: `0.24.0-rc.1`
+   - ai-dial-admin-evaluation-framework-backend: `0.7.0-rc.2`
    - ai-dial-admin-evaluation-metrics: `0.5.0-rc.0`
-   - ai-dial-openapi-to-mcp: `0.3.0-rc.0`
+   - ai-dial-openapi-to-mcp: `0.3.0-rc.1`
    - ai-dial-scheduler: `0.4.0-rc.0`
 
 ## Before upgrade
