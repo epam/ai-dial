@@ -680,6 +680,10 @@ pages:
           - "main/java/com/epam/aidial/enrichment/web/controller/*"
           - "main/java/com/epam/aidial/enrichment/runtime/*"
           - "main/java/com/epam/aidial/enrichment/backfill/*"
+  - file: 6.governance/0.index.md
+    title: Governance
+    mapping_status: unverified
+    sources: {}
   - file: 6.governance/1.roles.md
     title: Roles
     mapping_status: unverified
