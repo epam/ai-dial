@@ -16,9 +16,9 @@
 
 
 
-<script src="https://app.termly.io/resource-blocker/ee6eaad1-eb8b-4d84-9528-1c504269dd62?autoBlock=on"></script><link rel="stylesheet" href="/assets/css/styles.c788aa21.css">
-<script src="/assets/js/runtime~main.abf142ff.js" defer="defer"></script>
-<script src="/assets/js/main.bcfd8bac.js" defer="defer"></script>
+<script src="https://app.termly.io/resource-blocker/ee6eaad1-eb8b-4d84-9528-1c504269dd62?autoBlock=on"></script><link rel="stylesheet" href="/assets/css/styles.b81f3a0f.css">
+<script src="/assets/js/runtime~main.fbffccdb.js" defer="defer"></script>
+<script src="/assets/js/main.13df7bc6.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
 <svg style="display: none;"><defs>
@@ -52,10 +52,6 @@
 <li class="">Set the application&#x27;s <code>external_service</code> property to the service&#x27;s ID.</li>
 </ol>
 <p>Each tool call then carries the caller&#x27;s credential for that service. When a user hasn&#x27;t signed in to the service yet, a Quick App asks them to sign in, then retries the call.</p>
-<p><strong>Note</strong></p>
-<blockquote>
-<p>In bridge 0.2.1, OAuth external services fail unless the administrator changes the bridge&#x27;s header block list. See <a class="" href="/services/openapi-to-mcp/configuration/index#credentials-from-external-services">Credentials from external services</a>.</p>
-</blockquote>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="step-4-check-the-tools">Step 4: Check the tools<a href="#step-4-check-the-tools" class="hash-link" aria-label="Direct link to Step 4: Check the tools" title="Direct link to Step 4: Check the tools" translate="no">​</a></h2>
 <p>Open the application in DIAL Admin. Its <a class="" href="/administering-dial-new/ai-gateway/applications#tools-overview">Tools overview</a> lists the tools the bridge built, and lets you try them.</p>
 <p>MCP clients reach the same tools through DIAL Core at <code>POST /v1/deployments/&lt;APPLICATION_ID&gt;/mcp</code>.</p>

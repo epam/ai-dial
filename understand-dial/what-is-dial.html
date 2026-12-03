@@ -16,9 +16,9 @@
 
 
 
-<script src="https://app.termly.io/resource-blocker/ee6eaad1-eb8b-4d84-9528-1c504269dd62?autoBlock=on"></script><link rel="stylesheet" href="/assets/css/styles.c788aa21.css">
-<script src="/assets/js/runtime~main.abf142ff.js" defer="defer"></script>
-<script src="/assets/js/main.bcfd8bac.js" defer="defer"></script>
+<script src="https://app.termly.io/resource-blocker/ee6eaad1-eb8b-4d84-9528-1c504269dd62?autoBlock=on"></script><link rel="stylesheet" href="/assets/css/styles.b81f3a0f.css">
+<script src="/assets/js/runtime~main.fbffccdb.js" defer="defer"></script>
+<script src="/assets/js/main.13df7bc6.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
 <svg style="display: none;"><defs>
@@ -53,17 +53,17 @@
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="access-control">Access control<a href="#access-control" class="hash-link" aria-label="Direct link to Access control" title="Direct link to Access control" translate="no">​</a></h3>
 <ul>
 <li class=""><strong>Problem.</strong> Without a shared layer, nobody controls who may use which model, agent, tool, or file.</li>
-<li class=""><strong>DIAL.</strong> Role- and attribute-based access down to a single model, application, Toolset, file, or conversation. Users sign in through the identity provider you already use, and applications get API keys with their own roles. See <a class="" href="/understand-dial/security-and-governance/authentication-and-access-control">Authentication and access control</a>.</li>
+<li class=""><strong>DIAL.</strong> Role- and attribute-based access down to a single model, application, Toolset, file, or conversation. Users sign in through the identity provider you already use, and applications get API keys with their own roles. See <a class="" href="/understand-dial/security-and-governance/platform-controls/authentication-and-access-control">Authentication and access control</a>.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="cost-control">Cost control<a href="#cost-control" class="hash-link" aria-label="Direct link to Cost control" title="Direct link to Cost control" translate="no">​</a></h3>
 <ul>
 <li class=""><strong>Problem.</strong> Open access to models means open-ended spending.</li>
-<li class=""><strong>DIAL.</strong> Token, request, and USD spending limits per role and API key, over windows from a minute to a month. For users who sign in through an identity provider, budgets can replace the role&#x27;s cost limit. DIAL checks limits before a request reaches the model, and Claude Code and Codex show the cost limits to the developer. See <a class="" href="/understand-dial/security-and-governance/usage-limits-and-cost-control">Usage limits and cost control</a>.</li>
+<li class=""><strong>DIAL.</strong> Token, request, and USD spending limits per role and API key, over windows from a minute to a month. For users who sign in through an identity provider, budgets can replace the role&#x27;s cost limit. DIAL checks limits before a request reaches the model, and Claude Code and Codex show the cost limits to the developer. See <a class="" href="/understand-dial/security-and-governance/platform-controls/usage-limits-and-cost-control">Usage limits and cost control</a>.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="data-protection">Data protection<a href="#data-protection" class="hash-link" aria-label="Direct link to Data protection" title="Direct link to Data protection" translate="no">​</a></h3>
 <ul>
 <li class=""><strong>Problem.</strong> Personal and confidential data can leak into prompts and responses.</li>
-<li class=""><strong>DIAL.</strong> Interceptors check model and application traffic in both directions. They reject or anonymize personal data, block prohibited content, detect prompt injection, and record requests for audit. Build your own with the Interceptors SDK, or connect services such as Google Model Armor and Microsoft Presidio. See <a class="" href="/understand-dial/capabilities/guardrails">Guardrails</a> and <a class="" href="/understand-dial/security-and-governance/data-protection-and-isolation">Data protection and isolation</a>.</li>
+<li class=""><strong>DIAL.</strong> Interceptors check model and application traffic in both directions. They reject or anonymize personal data, block prohibited content, detect prompt injection, and record requests for audit. Build your own with the Interceptors SDK, or connect services such as Google Model Armor and Microsoft Presidio. See <a class="" href="/understand-dial/capabilities/guardrails">Guardrails</a> and <a class="" href="/understand-dial/security-and-governance/platform-controls/data-protection-and-isolation">Data protection and isolation</a>.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="visibility-into-ai-use">Visibility into AI use<a href="#visibility-into-ai-use" class="hash-link" aria-label="Direct link to Visibility into AI use" title="Direct link to Visibility into AI use" translate="no">​</a></h3>
 <ul>
@@ -93,7 +93,7 @@
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="self-hosted-models-and-mcp-servers">Self-hosted models and MCP servers<a href="#self-hosted-models-and-mcp-servers" class="hash-link" aria-label="Direct link to Self-hosted models and MCP servers" title="Direct link to Self-hosted models and MCP servers" translate="no">​</a></h3>
 <ul>
 <li class=""><strong>Problem.</strong> Hosting a model or an MCP server yourself means building containers and running them on Kubernetes.</li>
-<li class=""><strong>DIAL.</strong> DIAL Deployment Manager does this from DIAL Admin. It runs Hugging Face and NVIDIA NIM models, MCP servers, including stdio servers exposed over HTTP, and your own adapters, applications, and interceptors. See <a class="" href="/administering-dial-new/deployments/index">Deployments overview</a>.</li>
+<li class=""><strong>DIAL.</strong> DIAL Deployment Manager does this from DIAL Admin. It runs Hugging Face models, MCP servers, including stdio servers exposed over HTTP, and your own adapters, applications, and interceptors. See <a class="" href="/administering-dial-new/deployments/index">Deployments overview</a>.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="data-in-your-own-storage">Data in your own storage<a href="#data-in-your-own-storage" class="hash-link" aria-label="Direct link to Data in your own storage" title="Direct link to Data in your own storage" translate="no">​</a></h3>
 <ul>

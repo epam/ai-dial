@@ -16,9 +16,9 @@
 
 
 
-<script src="https://app.termly.io/resource-blocker/ee6eaad1-eb8b-4d84-9528-1c504269dd62?autoBlock=on"></script><link rel="stylesheet" href="/assets/css/styles.c788aa21.css">
-<script src="/assets/js/runtime~main.abf142ff.js" defer="defer"></script>
-<script src="/assets/js/main.bcfd8bac.js" defer="defer"></script>
+<script src="https://app.termly.io/resource-blocker/ee6eaad1-eb8b-4d84-9528-1c504269dd62?autoBlock=on"></script><link rel="stylesheet" href="/assets/css/styles.b81f3a0f.css">
+<script src="/assets/js/runtime~main.fbffccdb.js" defer="defer"></script>
+<script src="/assets/js/main.13df7bc6.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
 <svg style="display: none;"><defs>
@@ -31,7 +31,7 @@
 <p>The diagram below shows those layers. Color marks the component category, and the same scheme is reused in the diagrams that follow: Core is blue, the optional UI layers (DIAL Chat, DIAL Admin, DIAL Overlay, and the SDKs) are green, provider integration through adapters is orange, and external systems are gray.</p>
 <!-- -->
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="inside-dial-core">Inside DIAL Core<a href="#inside-dial-core" class="hash-link" aria-label="Direct link to Inside DIAL Core" title="Direct link to Inside DIAL Core" translate="no">​</a></h2>
-<p>DIAL Core is itself made of a few major parts. Its AI APIs are the entry point. <a class="" href="/understand-dial/foundations/glossary#deployment-configuration-sense">Deployments</a> expose models, <a class="" href="/understand-dial/foundations/glossary#application">applications</a>, and <a class="" href="/understand-dial/foundations/glossary#interceptor">interceptors</a>, while <a class="" href="/understand-dial/foundations/glossary#alias">aliases</a> and <a class="" href="/understand-dial/foundations/glossary#router">routers</a> put a stable name or a per-request model choice in front of them. <a class="" href="/understand-dial/foundations/glossary#toolset">Toolsets</a>, <a class="" href="/understand-dial/foundations/glossary#resource">resources</a>, and <a class="" href="/understand-dial/security-and-governance/authentication-and-access-control">access control</a> round out what Core manages.</p>
+<p>DIAL Core is itself made of a few major parts. Its AI APIs are the entry point. <a class="" href="/understand-dial/foundations/glossary#deployment-configuration-sense">Deployments</a> expose models, <a class="" href="/understand-dial/foundations/glossary#application">applications</a>, and <a class="" href="/understand-dial/foundations/glossary#interceptor">interceptors</a>, while <a class="" href="/understand-dial/foundations/glossary#alias">aliases</a> and <a class="" href="/understand-dial/foundations/glossary#router">routers</a> put a stable name or a per-request model choice in front of them. <a class="" href="/understand-dial/foundations/glossary#toolset">Toolsets</a>, <a class="" href="/understand-dial/foundations/glossary#resource">resources</a>, and <a class="" href="/understand-dial/security-and-governance/platform-controls/authentication-and-access-control">access control</a> round out what Core manages.</p>
 <!-- -->
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="how-the-building-blocks-compose">How the building blocks compose<a href="#how-the-building-blocks-compose" class="hash-link" aria-label="Direct link to How the building blocks compose" title="Direct link to How the building blocks compose" translate="no">​</a></h2>
 <p>The platform&#x27;s power comes from composition: most concepts are building blocks that snap together through DIAL Core. Three chains carry most of that composition — wrapping a provider model, defining an application from a template, and reaching external services through a toolset:</p>

@@ -16,9 +16,9 @@
 
 
 
-<script src="https://app.termly.io/resource-blocker/ee6eaad1-eb8b-4d84-9528-1c504269dd62?autoBlock=on"></script><link rel="stylesheet" href="/assets/css/styles.c788aa21.css">
-<script src="/assets/js/runtime~main.abf142ff.js" defer="defer"></script>
-<script src="/assets/js/main.bcfd8bac.js" defer="defer"></script>
+<script src="https://app.termly.io/resource-blocker/ee6eaad1-eb8b-4d84-9528-1c504269dd62?autoBlock=on"></script><link rel="stylesheet" href="/assets/css/styles.b81f3a0f.css">
+<script src="/assets/js/runtime~main.fbffccdb.js" defer="defer"></script>
+<script src="/assets/js/main.13df7bc6.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
 <svg style="display: none;"><defs>
@@ -34,7 +34,7 @@
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="what-the-service-serves">What the service serves<a href="#what-the-service-serves" class="hash-link" aria-label="Direct link to What the service serves" title="Direct link to What the service serves" translate="no">​</a></h2>
 <p>The image is nginx with the contents of the repository&#x27;s <code>static/</code> folder in <code>/var/www</code>:</p>
 <table><thead><tr><th>Path</th><th>Content</th></tr></thead><tbody><tr><td><code>/config.json</code></td><td>The themes, their colors, and the image file names. See <a class="" href="/services/chat-themes/configuration">Themes configuration</a>.</td></tr><tr><td><code>/&lt;file&gt;</code></td><td>The images that <code>config.json</code> names, such as <code>chat-logo-light.svg</code>, <code>chat-favicon.png</code>, and model icons.</td></tr><tr><td><code>/health</code></td><td><code>{&quot;status&quot;:&quot;ok&quot;}</code>, for health checks.</td></tr></tbody></table>
-<p>Files are served on port <code>8080</code> to any origin, with a one-week <code>expires</code> header. The default <code>config.json</code> defines a <code>light</code> and a <code>dark</code> theme, and also carries the logos of DIAL Admin and Model Garden.</p>
+<p>Files are served on port <code>8080</code> to any origin, with a one-week <code>expires</code> header. The default <code>config.json</code> defines a <code>light</code> and a <code>dark</code> theme, and also carries the logos of DIAL Admin, Model Garden, DIAL Launchpad, and User Profile.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="connect-dial-chat">Connect DIAL Chat<a href="#connect-dial-chat" class="hash-link" aria-label="Direct link to Connect DIAL Chat" title="Direct link to Connect DIAL Chat" translate="no">​</a></h2>
 <p>Set the base URL of the themes service on DIAL Chat:</p>
 <table><thead><tr><th>DIAL Chat version</th><th>Variable</th></tr></thead><tbody><tr><td>Chat 1.x</td><td><code>THEMES_CONFIG_URL</code>, see <a class="" href="/services/chat/configuration/server-and-dial-core#themes-service">Server and DIAL Core</a></td></tr><tr><td>Legacy Chat 0.x</td><td><code>THEMES_CONFIG_HOST</code></td></tr></tbody></table>
