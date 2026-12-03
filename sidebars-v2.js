@@ -1293,6 +1293,11 @@ const allSections = [
           "items": [
             {
               "type": "doc",
+              "id": "administering-dial-new/governance/index",
+              "label": "Overview"
+            },
+            {
+              "type": "doc",
               "id": "administering-dial-new/governance/roles",
               "label": "Roles"
             },

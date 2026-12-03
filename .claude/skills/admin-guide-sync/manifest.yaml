@@ -1,35 +1,63 @@
-# Dependency manifest for the DIAL Admin User Guide sync pipeline.
+# DIAL Admin guide inventory and source-mapping leads.
 #
-# Same idea as chat-guide-sync, with one structural difference: DIAL Admin spans
-# FIVE source repositories, not one. So versions, baselines, and per-page source
-# maps are all keyed BY REPO.
-#
-# Rule (unchanged): OVER-INCLUDE, never under-include. A trigger hint, not proof.
-#
-# STATUS: skeleton. Two things are deliberately unfilled and are the subject of the
-# first work phases (see references/catch-up-plan.md):
-#   1. `baseline` versions per repo  -> set during baseline discovery (Phase 0).
-#   2. per-page `sources`            -> set during source mapping (Phase 2),
-#      by investigating each repo's layout the way chat's specs/libs were mapped.
+# `pages` inventories the current guide; its source mappings are incomplete and
+# unverified. `legacy_pages` and the original five repository records, including
+# their baselines and signals, are historical hints. Newly discovered repository
+# entries are partial leads, not a complete list of relevant components.
+# `baseline: null` on a newly discovered repository means unknown, not that the
+# component is new or absent from an earlier release. Verify baselines and source
+# paths before use. `code` globs are relative to the repo's `signals.code` root;
+# `repo_paths` identify repository-relative files or directory subtrees that the
+# updated detector can match. Source-root metadata alone is not a page mapping.
+# The inventory and mappings remain incomplete; validate the scripts for the
+# requested target and obtain approval before running them.
 
-guide_root: docs_v2/5.administering-dial
+guide_root: docs_v2/6.administering-dial-new
 
 # DIAL platform releases live in THIS repo; the latest release's upgrade doc names
 # the version of EACH admin component that release ships.
 dial_releases_path: docs/releases
 dial_releases_url: https://github.com/epam/ai-dial/tree/main/docs/releases
 
-# The five source repositories. `key` is how the upgrade doc labels the component
-# (e.g. "ai-dial-admin-frontend: `0.20.0`"). `baseline` is the version the current
-# guide content matches -- to be discovered in Phase 0 and bumped on each sync.
-# Baselines confirmed in Phase 0: the guide covers DIAL 1.43 (content dated
-# 2026-06-04; 1.43's MCP Registry is documented, 1.44's HuggingFace auto-detect /
-# Evaluation Run Comparison / CSV export are not). 1.43 admin versions are all 0.16.0;
-# the evaluation repos did not exist as separate components at 1.43.
+# Repository records include partial release-source leads. Historical baselines
+# are unverified; these records are not an exhaustive component list. DIAL Chat
+# and Quick Apps are additional cross-component leads that need investigation.
 repos:
+  - key: ai-dial-core
+    url: https://github.com/epam/ai-dial-core.git
+    baseline: null
+    baseline_status: unknown
+    source_evidence_commit: "21ff64160ad5a7ee13665150d2c40bd47c627750"
+    source_roots: [config, server, storage]
+    note: "Partial repository-relative leads across multiple roots; mappings remain unverified."
+    signals: {}
+  - key: ai-dial-analytics
+    url: https://github.com/epam/ai-dial-analytics.git
+    baseline: null
+    baseline_status: unknown
+    note: "Source leads inspected at commit 36785bdf4566c5eac11b4b93619d7730266641a8; this is not a guide coverage baseline."
+    signals:
+      code: src
+  - key: ai-dial-analytics-enrichment-runner
+    url: https://github.com/epam/ai-dial-analytics-enrichment-runner.git
+    baseline: null
+    baseline_status: unknown
+    note: "Source leads inspected at commit 4e6b90dbe8806f2b9f3519824117779d3a26ea90; this is not a guide coverage baseline."
+    signals:
+      code: src
+  - key: ai-dial-model-provider
+    url: https://github.com/epam/ai-dial-model-provider.git
+    baseline: null
+    baseline_status: unknown
+    source_evidence_commit: "b157aed5e531cc4546e7e01c3fe828b6ce56502d"
+    note: "Partial source leads for documented adapter paths; not a guide coverage baseline."
+    signals:
+      code: aidial_model_provider
   - key: ai-dial-admin-frontend
     url: https://github.com/epam/ai-dial-admin-frontend.git
-    baseline: "0.21.0"        # DIAL 1.48
+    baseline: "0.21.0"        # Historical DIAL 1.48 lead, not verified coverage.
+    baseline_status: unverified
+    source_evidence_commit: "3147f511091cac90d9ea9fdbf643d0489b07b842"
     note: "Admin UI. Primary source for user-facing labels/screens. NX/Next monorepo,
            same shape as ai-dial-chat."
     # Richest signals, like chat:
@@ -39,28 +67,35 @@ repos:
       code: apps/ai-dial-admin/src                        # app/, components/, hooks/, models/, ...
   - key: ai-dial-admin-deployment-manager-backend
     url: https://github.com/epam/ai-dial-admin-deployment-manager-backend.git
-    baseline: "0.21.0"        # DIAL 1.48
+    baseline: "0.21.0"        # Historical DIAL 1.48 lead, not verified coverage.
+    baseline_status: unverified
+    source_evidence_commit: "bd8cdd047906c8c125715d30bae891cad6bebe13"
     note: "Deployments / container management behavior. Java/Gradle, NO openspec."
     signals:
-      code: src                                           # map by Java package/path globs
+      code: src
   - key: ai-dial-admin-evaluation-framework-backend
     url: https://github.com/epam/ai-dial-admin-evaluation-framework-backend.git
-    baseline: "0.4.0"         # DIAL 1.48
-    note: "Evaluation framework. DECIDED IN SCOPE: the guide should gain an
-           evaluation section (new area, no 1.43 baseline, no old-guide equivalent).
-           Diff from the repo's first shipped version during catch-up. Java/Gradle."
+    baseline: "0.4.0"         # Historical DIAL 1.48 lead, not verified coverage.
+    baseline_status: unverified
+    source_evidence_commit: "5644e78000636962f3957a032021f44d9dfdbe3d"
+    source_roots: [src, evaluation-runner-core, eval-cli]
+    note: "Evaluation Framework; extra modules need explicit repo_paths mappings."
     signals:
-      specs: openspec/specs                               # 73 specs -- good evaluation signal
+      specs: openspec/specs
       code: src
   - key: ai-dial-admin-evaluation-metrics
     url: https://github.com/epam/ai-dial-admin-evaluation-metrics.git
-    baseline: "0.3.0"         # DIAL 1.48
-    note: "Evaluation metrics. In scope, feeds the new evaluation section. Python."
+    baseline: "0.3.0"         # Historical DIAL 1.48 lead, not verified coverage.
+    baseline_status: unverified
+    source_evidence_commit: "9968986ca83851fc5df74949e59b46b4cb18bd64"
+    note: "Evaluation metrics; the historical src code root is not present in the inspected release."
     signals:
-      code: src                                           # Python modules
+      code: aidial_admin_evaluation_metrics
   - key: ai-dial-admin-backend
     url: https://github.com/epam/ai-dial-admin-backend.git
-    baseline: "0.21.0"        # DIAL 1.48
+    baseline: "0.21.0"        # Historical DIAL 1.48 lead, not verified coverage.
+    baseline_status: unverified
+    source_evidence_commit: "b780e75804bc007956a06344a4acd759a772e8f6"
     deprecated: true
     note: "Being deprecated -- track for now, drop when the platform stops shipping it.
            Java/Gradle, NO openspec."
@@ -74,20 +109,736 @@ repos:
 # (any change flags its mapped pages) and lean on specs/code, which are the stronger
 # signals anyway. Decide in the Phase 1 script generalization.
 
-# Per-page source dependencies. Each page maps to one or more repos; within a repo,
-# globs per signal kind (specs by folder name; code by path relative to the repo's
-# `signals.code` root; labels = true for a coarse en.ts flag).
-# Phase 2 DONE: all 20 existing pages mapped. (The new Evaluation page is created and
-# mapped in Phase 3.) Globs verified against the repos at their current tags.
-#
-# COMPONENT-LEVEL MAPPING (added after UI-vs-docs pass):
-# The coarse `code` globs are enough for changelog-driven detection, but they miss
-# quiet additions. For thorough verification, each page should also have granular
-# component paths (as comments under the `code` key) pointing to the specific FE
-# files that render each tab/section/field group. This makes future scans targeted:
-# read those files, enumerate every field, compare against docs. See 1.models.md
-# entry for the reference pattern. Add granular paths as each page is verified.
+# Current page inventory in sidebar order. An empty sources map means unknown,
+# not that the page has no source dependencies. Verify mappings against the
+# requested source version and record the evidence before marking them verified.
 pages:
+  - file: 0.index.md
+    title: Overview
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/home/*"
+          - "app/*/layout.tsx"
+          - "components/WelcomeView/*"
+          - "components/Menu/*"
+          - "components/SideBar/*"
+          - "server/user-access.ts"
+          - "server/core/core-utility-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/UserOrgUnitsController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/service/OrgUnitService.java"
+  - file: 1.config-backup-and-global-settings.md
+    title: "Backup, restore & global settings"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/export-config/*"
+          - "app/*/import-config/*"
+          - "app/*/system-properties/*"
+          - "components/ExportConfig/*"
+          - "components/ImportConfig/*"
+          - "components/SystemProperties/*"
+          - "app/api/api.ts"
+        labels: true
+      ai-dial-analytics:
+        code:
+          - "main/java/com/epam/aidial/analytics/web/controller/catalog/*"
+          - "main/java/com/epam/aidial/analytics/service/catalog/transfer/*"
+      ai-dial-admin-deployment-manager-backend:
+        code:
+          - "main/java/com/epam/aidial/deployment/manager/web/controller/ConfigController.java"
+          - "main/java/com/epam/aidial/deployment/manager/service/config/*"
+      ai-dial-admin-backend:
+        code:
+          - "main/java/com/epam/aidial/cfg/web/controller/ConfigController.java"
+          - "main/java/com/epam/aidial/cfg/service/config/transfer/*"
+  - file: 1.ai-gateway/0.index.md
+    title: "AI Gateway overview"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "components/Menu/menu-configuration.tsx"
+          - "app/api/api.ts"
+          - "server/core/asset-api.ts"
+          - "server/core/config-file-api.ts"
+          - "server/core/deployment-configuration-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ConfigResourceController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/Config.java"
+  - file: 1.ai-gateway/1.models.md
+    title: Models
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-models/*"
+          - "components/Assets/Platform/Models/*"
+          - "components/CatalogProperties/*"
+          - "app/api/api.ts"
+          - "server/core/asset-api.ts"
+          - "server/core/config-file-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ConfigResourceController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/Model.java"
+      ai-dial-model-provider:
+        code:
+          - "app.py"
+          - "openai/*"
+  - file: 1.ai-gateway/3.toolsets.md
+    title: Toolsets
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/assets-toolsets/*"
+          - "components/Assets/Entities/Toolsets/*"
+          - "components/Assets/Platform/Toolsets/*"
+          - "app/api/api.ts"
+          - "server/core/asset-api.ts"
+          - "server/core/config-file-api.ts"
+          - "server/core/toolset-ops-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ConfigResourceController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ToolSetController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/ToolSet.java"
+  - file: 1.ai-gateway/5.translators.md
+    title: Translators
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-translators/*"
+          - "components/Assets/Platform/Translators/*"
+          - "app/api/api.ts"
+          - "server/core/asset-api.ts"
+          - "server/core/config-file-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ConfigResourceController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/Translator.java"
+      ai-dial-model-provider:
+        code:
+          - "app.py"
+          - "bedrock/*"
+  - file: 1.ai-gateway/4.routes.md
+    title: Routes
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-routes/*"
+          - "components/Assets/Platform/Routes/*"
+          - "app/api/api.ts"
+          - "server/core/asset-api.ts"
+          - "server/core/config-file-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ConfigResourceController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/route/GlobalRouteController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/Route.java"
+  - file: 1.ai-gateway/2.applications.md
+    title: Applications
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/assets-applications/*"
+          - "components/Assets/Entities/Apps/*"
+          - "components/Assets/Platform/Applications/*"
+          - "components/SourceField/Application/*"
+          - "app/api/api.ts"
+          - "server/core/asset-api.ts"
+          - "server/core/config-file-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ConfigResourceController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/route/ApplicationRouteController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/Application.java"
+  - file: 1.ai-gateway/6.application-runners.md
+    title: "App Runners"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-app-runners/*"
+          - "components/Assets/Platform/AppRunners/*"
+          - "app/api/api.ts"
+          - "server/core/asset-api.ts"
+          - "server/core/config-file-api.ts"
+          - "server/core/app-runner-schema-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ApplicationTypeSchemaController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/service/ApplicationSchemaService.java"
+  - file: 1.ai-gateway/7.catalog-schemas.md
+    title: "Catalog Schemas"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-catalog-schemas/*"
+          - "components/Assets/Platform/CatalogSchemas/*"
+          - "app/api/api.ts"
+          - "server/core/asset-api.ts"
+          - "server/core/config-file-api.ts"
+          - "server/core/catalog-schemas-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/CatalogSchemaController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/service/CatalogSchemaService.java"
+  - file: 2.artifacts/0.index.md
+    title: "Artifacts overview"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "components/Menu/menu-configuration.tsx"
+          - "components/Assets/Artifacts/*"
+          - "server/core/asset-api.ts"
+          - "server/core/complex-resource-core-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ComplexResourceController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ResourceController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/PublicationController.java"
+          - "storage/src/main/java/com/epam/aidial/core/storage/service/ResourceService.java"
+  - file: 2.artifacts/1.skills.md
+    title: Skills
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/skills/*"
+          - "components/Assets/Artifacts/Skills/*"
+          - "server/core/skills-core-api.ts"
+          - "server/core/complex-resource-core-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ComplexResourceController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ComplexResourceMetadataController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/service/resource/ComplexResourceService.java"
+          - "storage/src/main/java/com/epam/aidial/core/storage/service/ResourceService.java"
+  - file: 2.artifacts/2.projects.md
+    title: Projects
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/projects/*"
+          - "components/Assets/Artifacts/Projects/*"
+          - "server/core/projects-core-api.ts"
+          - "server/core/complex-resource-core-api.ts"
+          - "utils/project-manifest.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ComplexResourceController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ComplexResourceMetadataController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/service/resource/ComplexResourceService.java"
+          - "storage/src/main/java/com/epam/aidial/core/storage/service/ResourceService.java"
+  - file: 2.artifacts/3.files.md
+    title: Files
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/files/*"
+          - "components/Assets/Artifacts/Files/*"
+          - "server/core/files-core-api.ts"
+          - "server/core/asset-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/FileMetadataController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/DownloadFileController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/UploadFileController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ResourceOperationController.java"
+          - "storage/src/main/java/com/epam/aidial/core/storage/service/ResourceService.java"
+  - file: 2.artifacts/4.conversations.md
+    title: Conversations
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/conversations/*"
+          - "components/Assets/Artifacts/Conversations/*"
+          - "server/core/asset-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ResourceController.java"
+          - "storage/src/main/java/com/epam/aidial/core/storage/service/ResourceService.java"
+  - file: 2.artifacts/5.prompts.md
+    title: Prompts
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/prompts/*"
+          - "components/Assets/Artifacts/Prompts/*"
+          - "server/core/asset-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ResourceController.java"
+          - "storage/src/main/java/com/epam/aidial/core/storage/service/ResourceService.java"
+  - file: 3.deployments/0.index.md
+    title: "Deployments overview"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "components/Menu/menu-configuration.tsx"
+          - "components/Containers/*"
+          - "components/Images/*"
+          - "app/actions/deployments.ts"
+        labels: true
+      ai-dial-admin-deployment-manager-backend:
+        code:
+          - "main/java/com/epam/aidial/deployment/manager/web/controller/DeploymentController.java"
+          - "main/java/com/epam/aidial/deployment/manager/web/controller/ImageDefinitionController.java"
+          - "main/java/com/epam/aidial/deployment/manager/huggingface/web/controller/HuggingFaceController.java"
+      ai-dial-model-provider:
+        code:
+          - "app.py"
+          - "openai/*"
+          - "bedrock/*"
+          - "vertexai/*"
+          - "dial/*"
+  - file: 3.deployments/1.container-management.md
+    title: Containers
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/containers/*"
+          - "components/Containers/*"
+          - "app/actions/deployments.ts"
+          - "server/deployments/containers.ts"
+        labels: true
+      ai-dial-admin-deployment-manager-backend:
+        code:
+          - "main/java/com/epam/aidial/deployment/manager/web/controller/DeploymentController.java"
+          - "main/java/com/epam/aidial/deployment/manager/web/controller/McpController.java"
+          - "main/java/com/epam/aidial/deployment/manager/service/deployment/*"
+  - file: 3.deployments/2.model-servings.md
+    title: "Model Servings"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/model-servings/*"
+          - "components/Containers/*"
+          - "app/actions/deployments.ts"
+          - "server/deployments/containers.ts"
+          - "server/deployments/huggingface.ts"
+        labels: true
+      ai-dial-admin-deployment-manager-backend:
+        code:
+          - "main/java/com/epam/aidial/deployment/manager/web/controller/DeploymentController.java"
+          - "main/java/com/epam/aidial/deployment/manager/service/deployment/*"
+          - "main/java/com/epam/aidial/deployment/manager/huggingface/web/controller/HuggingFaceController.java"
+          - "main/java/com/epam/aidial/deployment/manager/huggingface/service/*"
+  - file: 3.deployments/3.images.md
+    title: Images
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/deployment-images/*"
+          - "components/Images/*"
+          - "app/actions/deployments.ts"
+          - "server/deployments/images.ts"
+          - "server/deployments/global-firewall.ts"
+        labels: true
+      ai-dial-admin-deployment-manager-backend:
+        code:
+          - "main/java/com/epam/aidial/deployment/manager/web/controller/ImageDefinitionController.java"
+          - "main/java/com/epam/aidial/deployment/manager/web/controller/ImageBuildController.java"
+          - "main/java/com/epam/aidial/deployment/manager/web/controller/GlobalDomainWhitelistController.java"
+          - "main/java/com/epam/aidial/deployment/manager/registry/mcp/web/controller/McpRegistryController.java"
+          - "main/java/com/epam/aidial/deployment/manager/service/Image*"
+  - file: 4.evaluation/0.index.md
+    title: "Evaluation overview"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "components/Menu/menu-configuration.tsx"
+          - "components/ListView/Evaluation/*"
+          - "server/eval/*"
+        labels: true
+      ai-dial-admin-evaluation-framework-backend:
+        code:
+          - "main/java/com/epam/aidial/evaluation/web/controller/*"
+          - "main/java/com/epam/aidial/evaluation/service/domain/*"
+        repo_paths:
+          - "evaluation-runner-core/src/main"
+          - "eval-cli/src/main"
+      ai-dial-admin-evaluation-metrics:
+        code:
+          - "app.py"
+          - "api/*"
+          - "metrics/*"
+  - file: 4.evaluation/1.test-suites.md
+    title: "Test suites"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/test-suites/*"
+          - "components/TestSuites/*"
+          - "components/ListView/Evaluation/*"
+          - "server/eval/test-suites-api.ts"
+          - "server/eval/datasets-api.ts"
+          - "server/eval/metrics-api.ts"
+        labels: true
+      ai-dial-admin-evaluation-framework-backend:
+        code:
+          - "main/java/com/epam/aidial/evaluation/web/controller/TestSuite*"
+          - "main/java/com/epam/aidial/evaluation/web/controller/TestCase*"
+          - "main/java/com/epam/aidial/evaluation/web/controller/MetricDeclarationController.java"
+          - "main/java/com/epam/aidial/evaluation/service/domain/*"
+          - "main/java/com/epam/aidial/evaluation/client/metricprovider/*"
+        repo_paths:
+          - "evaluation-runner-core/src/main"
+      ai-dial-admin-evaluation-metrics:
+        code:
+          - "app.py"
+          - "api/*"
+          - "metrics/*"
+  - file: 4.evaluation/2.runs.md
+    title: Runs
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/runs/*"
+          - "components/Runs/*"
+          - "components/ListView/Evaluation/*"
+          - "server/eval/runs-api.ts"
+          - "server/eval/analytics-api.ts"
+        labels: true
+      ai-dial-admin-evaluation-framework-backend:
+        code:
+          - "main/java/com/epam/aidial/evaluation/web/controller/TestSuiteRun*"
+          - "main/java/com/epam/aidial/evaluation/web/controller/RunComparisonController.java"
+          - "main/java/com/epam/aidial/evaluation/web/controller/AnalyticsResultController.java"
+          - "main/java/com/epam/aidial/evaluation/web/controller/CostController.java"
+          - "main/java/com/epam/aidial/evaluation/query/service/metricscore/*"
+          - "main/java/com/epam/aidial/evaluation/service/domain/*"
+        repo_paths:
+          - "evaluation-runner-core/src/main"
+      ai-dial-admin-evaluation-metrics:
+        code:
+          - "app.py"
+          - "metrics/*"
+  - file: 4.evaluation/3.datasets.md
+    title: Datasets
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/datasets/*"
+          - "components/Datasets/*"
+          - "components/ListView/Evaluation/*"
+          - "server/eval/datasets-api.ts"
+        labels: true
+      ai-dial-admin-evaluation-framework-backend:
+        code:
+          - "main/java/com/epam/aidial/evaluation/web/controller/Dataset*"
+          - "main/java/com/epam/aidial/evaluation/web/controller/TestCase*"
+          - "main/java/com/epam/aidial/evaluation/service/domain/*"
+        repo_paths:
+          - "evaluation-runner-core/src/main/java/com/epam/aidial/evaluation/runner/dto"
+  - file: 5.analytics/0.index.md
+    title: "Analytics overview"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "components/Menu/menu-configuration.tsx"
+          - "components/Analytics/*"
+          - "server/analytics/analytics-data-api.ts"
+          - "server/analytics/analytics-runner-api.ts"
+        labels: true
+      ai-dial-analytics:
+        code:
+          - "main/java/com/epam/aidial/analytics/web/controller/dashboard/*"
+          - "main/java/com/epam/aidial/analytics/web/controller/query/*"
+          - "main/java/com/epam/aidial/analytics/web/controller/table/*"
+          - "main/java/com/epam/aidial/analytics/web/controller/pipeline/*"
+          - "main/java/com/epam/aidial/analytics/service/dashboard/*"
+          - "main/java/com/epam/aidial/analytics/service/query/*"
+          - "main/java/com/epam/aidial/analytics/service/table/*"
+          - "main/java/com/epam/aidial/analytics/service/pipeline/*"
+          - "main/java/com/epam/aidial/analytics/service/enrichment/*"
+      ai-dial-analytics-enrichment-runner:
+        code:
+          - "main/java/com/epam/aidial/enrichment/web/controller/*"
+          - "main/java/com/epam/aidial/enrichment/runtime/*"
+          - "main/java/com/epam/aidial/enrichment/backfill/*"
+  - file: 5.analytics/1.dashboards.md
+    title: Dashboards
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/dashboards/*"
+          - "components/Analytics/CustomDashboards/*"
+          - "components/Analytics/Usage/*"
+          - "server/analytics/dashboards-api.ts"
+          - "server/analytics/analytics-data-api.ts"
+        labels: true
+      ai-dial-analytics:
+        code:
+          - "main/java/com/epam/aidial/analytics/web/controller/dashboard/*"
+          - "main/java/com/epam/aidial/analytics/web/controller/query/*"
+          - "main/java/com/epam/aidial/analytics/service/dashboard/*"
+          - "main/java/com/epam/aidial/analytics/service/query/*"
+  - file: 5.analytics/2.queries.md
+    title: Queries
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/queries/*"
+          - "app/*/query-builder/*"
+          - "components/Analytics/Queries/*"
+          - "components/Analytics/QueryBuilder/*"
+          - "server/analytics/analytics-data-api.ts"
+        labels: true
+      ai-dial-analytics:
+        code:
+          - "main/java/com/epam/aidial/analytics/web/controller/query/*"
+          - "main/java/com/epam/aidial/analytics/service/query/*"
+  - file: 5.analytics/3.sessions.md
+    title: Sessions
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/sessions/*"
+          - "components/Analytics/SessionsTrace/*"
+          - "server/analytics/analytics-data-api.ts"
+        labels: true
+      ai-dial-analytics:
+        code:
+          - "main/java/com/epam/aidial/analytics/web/controller/query/*"
+          - "main/java/com/epam/aidial/analytics/service/query/*"
+  - file: 5.analytics/4.tables.md
+    title: Tables
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/tables/*"
+          - "components/Analytics/Tables/*"
+          - "server/analytics/analytics-data-api.ts"
+        labels: true
+      ai-dial-analytics:
+        code:
+          - "main/java/com/epam/aidial/analytics/web/controller/table/*"
+          - "main/java/com/epam/aidial/analytics/service/table/*"
+  - file: 5.analytics/5.pipelines.md
+    title: Pipelines
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/pipelines/*"
+          - "components/Analytics/Pipelines/*"
+          - "server/analytics/analytics-data-api.ts"
+          - "server/analytics/analytics-runner-api.ts"
+        labels: true
+      ai-dial-analytics:
+        code:
+          - "main/java/com/epam/aidial/analytics/web/controller/pipeline/*"
+          - "main/java/com/epam/aidial/analytics/service/pipeline/*"
+          - "main/java/com/epam/aidial/analytics/service/enrichment/*"
+      ai-dial-analytics-enrichment-runner:
+        code:
+          - "main/java/com/epam/aidial/enrichment/web/controller/*"
+          - "main/java/com/epam/aidial/enrichment/runtime/*"
+          - "main/java/com/epam/aidial/enrichment/backfill/*"
+  - file: 6.governance/0.index.md
+    title: Governance
+    mapping_status: unverified
+    sources: {}
+  - file: 6.governance/1.roles.md
+    title: Roles
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-roles/*"
+          - "components/Assets/Platform/Roles/*"
+          - "server/core/asset-api.ts"
+          - "server/core/config-file-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ConfigResourceController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/Role.java"
+  - file: 6.governance/2.keys.md
+    title: Keys
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-keys/*"
+          - "components/Assets/Platform/Keys/*"
+          - "server/core/asset-api.ts"
+          - "server/core/config-file-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ConfigResourceController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/Key.java"
+  - file: 6.governance/3.folders-storage.md
+    title: "Folder Permissions"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/folders-storage/*"
+          - "components/FoldersStorage/*"
+          - "server/entities/core-org-units-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/OrgUnitController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/UserOrgUnitsController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/service/OrgUnitService.java"
+          - "storage/src/main/java/com/epam/aidial/core/storage/service/ResourceService.java"
+  - file: 6.governance/4.interceptors.md
+    title: Interceptors
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-interceptors/*"
+          - "components/Assets/Platform/Interceptors/*"
+          - "server/core/asset-api.ts"
+          - "server/core/config-file-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ConfigResourceController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/Interceptor.java"
+  - file: 6.governance/5.policies.md
+    title: Policies
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-policies/*"
+          - "components/Assets/Platform/Policies/*"
+          - "utils/policies/*"
+          - "server/core/asset-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/PolicyController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/policy"
+  - file: 6.governance/6.policy-assignments.md
+    title: "Policy Assignments"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-policy-assignments/*"
+          - "components/Assets/Platform/PolicyAssignments/*"
+          - "utils/policies/*"
+          - "server/core/asset-api.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/PolicyController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/policy"
+  - file: 6.governance/7.publications-and-review.md
+    title: Approvals
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/publications/*"
+          - "components/Publications/*"
+          - "server/entities/core-publications-api.ts"
+          - "server/publications/*"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/PublicationController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ComplexResourceController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/ResourceController.java"
+  - file: 6.governance/8.user-management.md
+    title: "User management"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-roles/*"
+          - "app/*/platform-keys/*"
+          - "components/Assets/Platform/Roles/*"
+          - "components/Assets/Platform/Keys/*"
+          - "components/FoldersStorage/*"
+          - "server/user-access.ts"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/UserOrgUnitsController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/OrgUnitController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/Role.java"
+          - "config/src/main/java/com/epam/aidial/core/config/Key.java"
+  - file: 6.governance/9.usage-limits-and-cost-control.md
+    title: "Usage limits and cost control"
+    mapping_status: unverified
+    sources:
+      ai-dial-admin-frontend:
+        code:
+          - "app/*/platform-roles/*"
+          - "app/*/platform-policies/*"
+          - "app/*/platform-policy-assignments/*"
+          - "app/*/system-properties/*"
+          - "components/Assets/Platform/Roles/*"
+          - "components/Assets/Platform/Policies/*"
+          - "components/Assets/Platform/PolicyAssignments/*"
+          - "components/SystemProperties/*"
+        labels: true
+      ai-dial-core:
+        repo_paths:
+          - "server/src/main/java/com/epam/aidial/core/server/controller/LimitController.java"
+          - "server/src/main/java/com/epam/aidial/core/server/controller/PolicyController.java"
+          - "config/src/main/java/com/epam/aidial/core/config/Role.java"
+          - "config/src/main/java/com/epam/aidial/core/config/CostLimit.java"
+          - "config/src/main/java/com/epam/aidial/core/config/TokenLimits.java"
+          - "config/src/main/java/com/epam/aidial/core/config/SpendingLimits.java"
+
+# Historical per-page source dependencies from the earlier guide tree. These
+# mappings may provide research leads, but paths, scope, and globs require
+# verification against the current source and current page before reuse.
+# The original component-level path hints are retained with their entries.
+legacy_pages:
   - file: 0.index.md
     title: "Overview"
     sources:
