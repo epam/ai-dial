@@ -82,7 +82,7 @@ DOCS_V2_SECTIONS="overview,building-with-dial" npm run start # sidebar shows two
 
 - **Always use "DIAL" in all-caps** when referring to the platform. Not "Dial" or "dial."
 - Component names are capitalized: **DIAL Core**, **DIAL Chat**, **DIAL Admin**, **DIAL SDK**.
-- The API is called the **Unified API** (not "DIAL API" which is too vague).
+- The API is called the **DIAL API**. Use it instead of "Unified API" in new content.
 - **Application**, **Adapter**, **Interceptor** — these are distinct DIAL concepts with specific meanings. Don't conflate them.
 - **Toolset** / **Toolsets** — one word, not "Tool Set". This matches the name used in DIAL Chat and DIAL Admin. Use it consistently (code identifiers such as `tool_sets`, `client_toolset` are unaffected).
 - Deprecated concepts: **Assistant** (repo archived), **Addon** (ChatGPT plugin protocol, abandoned). Don't use in new content.
