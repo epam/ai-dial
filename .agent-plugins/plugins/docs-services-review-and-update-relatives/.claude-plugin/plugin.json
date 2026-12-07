@@ -1,7 +1,7 @@
 {
   "name": "docs-services-review-and-update-relatives",
-  "version": "0.1.0",
-  "description": "Aligns the DIAL guide sections of epam/ai-dial (Understand, Connecting to, Building with, and Operating DIAL) with the service-page and platform release changes since the last run, and opens a pull request against development.",
+  "version": "0.2.0",
+  "description": "Monthly global docs sync for epam/ai-dial: reviews every commit that landed on development in the last month, updates the Overview and the Understand, Connecting to, Building with, and Operating DIAL sections where they became false or incomplete, suggests Security and governance changes in the PR, sets last_verified on every target page, and opens a pull request against development.",
   "author": {
     "name": "khshanovskyi"
   },

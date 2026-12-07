@@ -1,26 +1,30 @@
 #!/usr/bin/env python3
-"""Ledger of the source changes that the PRs of a guide sync window made.
+"""Ledger of the content changes that landed on development in a global docs sync window.
 
 Usage (from the root of the epam/ai-dial checkout):
   python3 -I source_changes.py --work <WORK>
 
-Reads <WORK>/window.json (from window.py) and, for each PR to review, compares the two ends of
-its change on the base, with rename detection, over docs_v2/, docs/releases/, and sidebars-v2.js.
-It keeps only content changes: a hunk that differs in nothing but link targets, whitespace, or
-frontmatter is dropped, so a renumbering or a link repair leaves no noise. A page that several PRs
-changed has one entry per PR.
+Reads <WORK>/window.json (from window.py) and compares the two ends of its range, FROM and TO,
+with rename detection, over docs_v2/, docs/releases/, and sidebars-v2.js: one net change for the
+whole window, so a page that several commits changed has one entry, and a change that was undone
+leaves none. It keeps only content changes: a hunk that differs in nothing but link targets,
+whitespace, or frontmatter is dropped, so a renumbering, a link repair, or a last_verified update
+leaves no noise. Each entry lists the commits that touched the page in the range (git log
+--no-merges --full-history), each with its PRs from window.json, or none for a direct commit.
 
 Writes:
-  <WORK>/changes.json     one entry per changed source page, with the facts below
+  <WORK>/changes.json     one entry per changed page, with the facts below
   <WORK>/changes.md       the same, to read
   <WORK>/diffs/NNN.diff   the content-only diff of entry NNN
 
-Facts per page: status (added, removed, moved, changed), the PR, and for an aggregation PR the
-source PRs that brought the page in, the sections whose text changed (anchors), headings removed, added, or renamed, backticked
-identifiers removed or added (a removed one is "gone" when no source page has it any more),
-table rows changed, removed, or added (keyed by their first cell), and version numbers that
-disappeared or appeared. Pages in the four target sections are listed apart, as context; they
-are not sources.
+Facts per page: status (added, removed, moved, changed), the commits and PRs, the sections whose
+text changed (anchors), headings removed, added, or renamed, backticked identifiers removed or
+added (a removed one is "gone" when no source page has it any more), table rows changed,
+removed, or added (keyed by their first cell), and version numbers that disappeared or appeared.
+Pages of the targets (1.overview.md and the four guide sections) are entries too, marked
+"target": a change to one target page is a source for the other target pages, never for itself.
+A page whose only commits belong to an earlier global docs sync is listed apart, as its output.
+"Other" counts images, the menu, and the paths outside the docs that the range added or removed.
 """
 import argparse
 import difflib
@@ -60,6 +64,10 @@ def section_name(path):
     return re.sub(r'^\d+\.', '', p[1]) if len(p) > 1 and p[0] == 'docs_v2' else ''
 
 
+def is_target(path):
+    return section_name(path) in TARGET_NAMES or section_name(path) == 'overview.md'
+
+
 def area(path):
     p = path.split('/')
     if p[0] == 'sidebars-v2.js':
@@ -67,11 +75,15 @@ def area(path):
     if p[0] == 'docs':
         return f'releases/{p[2]}' if len(p) > 2 else 'releases'
     sec = section_name(path)
+    if sec == 'overview.md':
+        return 'target/overview'
     if sec in TARGET_NAMES:
+        if sec == 'understand-dial' and len(p) > 3 and re.sub(r'^\d+\.', '', p[2]) == 'security-and-governance':
+            return 'target/security-and-governance'
         return f'target/{sec}'
     if sec == 'services':
         return f'services/{p[2]}' if len(p) > 3 else 'services/landing'
-    return {'overview.md': 'overview', 'administering-dial-new': 'admin-guide',
+    return {'administering-dial-new': 'admin-guide',
             'chat-user-guide': 'chat-guide', 'demos': 'demos'}.get(sec, f'other/{sec}')
 
 
@@ -79,9 +91,11 @@ def area_order(a):
     if a.startswith('services/'):
         m = re.match(r'services/(\d+)\.', a)
         return (0, int(m[1]) if m else 0, a)
-    rank = {'admin-guide': 1, 'chat-guide': 2, 'overview': 3, 'demos': 4, 'menu': 6}
+    rank = {'admin-guide': 1, 'chat-guide': 2, 'demos': 4, 'menu': 6}
     if a.startswith('releases/'):
         return (5, 0, a)
+    if a.startswith('target/'):
+        return (8, 0, a)
     return (rank.get(a, 7), 0, a)
 
 
@@ -209,13 +223,21 @@ def landing_rows(text):
     return rows
 
 
-def commits_for(unit, *paths):
-    """The PR, and for an aggregation PR the source PRs whose merge brought one of the paths in."""
-    paths = {p for p in paths if p}
-    res = [{'sha': unit['landing']['commit'][:10], 'pr': src['number'], 'subject': src['title'][:100]}
-           for src in unit.get('sources', []) if src.get('files') and paths & set(src['files'])]
-    res.append({'sha': unit['landing']['commit'][:10], 'pr': unit['number'], 'subject': unit['title'][:100]})
-    return res
+def commits_for(frm, to, cmap, *paths):
+    """The commits in the range that touched one of the paths, oldest first, with their PRs."""
+    paths = [p for p in dict.fromkeys(paths) if p]
+    out = []
+    for sha in reversed(git('log', '--format=%H', '--no-merges', '--full-history', f'{frm}..{to}', '--', *paths).stdout.split()):
+        c = cmap.get(sha, {})
+        out.append({'sha': sha[:10], 'prs': c.get('prs', []), 'date': c.get('date', ''),
+                    'subject': c.get('subject', '')[:100], 'skip': c.get('skip', False)})
+    return out
+
+
+def who(commits):
+    """'#687, #712' for the PRs, and the short sha of each commit without a PR."""
+    refs = {f'#{n}' for c in commits for n in c['prs']} | {c['sha'] for c in commits if not c['prs']}
+    return ', '.join(sorted(refs, key=lambda r: (not r.startswith('#'), int(r[1:]) if r.startswith('#') else 0, r))) or '—'
 
 
 def name_status(start, end):
@@ -307,85 +329,106 @@ def analyse(start, end, status, old, new, corpus_ids):
     return e, hunks
 
 
+def repo_changes(frm, to):
+    """Paths outside the docs that the range added, removed, or changed, counted by top-level folder."""
+    raw = git('diff', '--name-status', '--no-renames', frm, to, '--', '.',
+              ':(exclude)docs_v2', ':(exclude)docs/releases', ':(exclude)sidebars-v2.js').stdout
+    out = {}
+    for line in raw.splitlines():
+        st, _, path = line.partition('\t')
+        top = path.split('/')[0] if '/' in path else path
+        out.setdefault(top, {}).setdefault(st[0], 0)
+        out[top][st[0]] += 1
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--work', required=True)
     a = ap.parse_args()
     w = json.load(open(os.path.join(a.work, 'window.json'), encoding='utf-8'))
     base = w['base']['commit']
-    units = [r for r in w['prs'] if r['role'] == 'review']
+    frm, to = w['range']['from'], w['range']['to']
+    cmap = w.get('commits', {})
     os.makedirs(os.path.join(a.work, 'diffs'), exist_ok=True)
 
     tree = read_tree(base, ['docs_v2', 'docs/releases'])
     corpus_ids = set()
     for path, text in tree.items():
-        if section_name(path) not in TARGET_NAMES:
+        if not is_target(path):
             corpus_ids |= ids_in(text.split('\n'))
     landing = landing_rows(tree.get(next((p for p in tree if re.match(r'docs_v2/\d+\.services/0\.index\.md$', p)), ''), ''))
-    entries, targets, other = [], [], {'images_added': 0, 'images_removed': 0, 'menu_changed': [], 'non_md': []}
+    entries, targets, own = [], [], []
+    other = {'images_added': 0, 'images_removed': 0, 'menu_changed': [], 'non_md': [], 'repo': repo_changes(frm, to)}
     nid = 0
-    for unit in units:
-        start, end = unit['range']['from'], unit['range']['to']
-        items = name_status(start, end)
-        renamed_into = {os.path.dirname(n) for s, o, n in items if s == 'R' and n}
-        for st, old, new in items:
-            path = new or old
-            if path == 'sidebars-v2.js':
-                other['menu_changed'].append(unit['number'])
-                continue
-            if not path.endswith('.md'):
-                if re.search(r'\.(png|jpe?g|gif|svg|webp)$', path, re.I):
-                    other['images_added' if st == 'A' else 'images_removed' if st == 'D' else 'images_added'] += 1 if st in 'AD' else 0
-                else:
-                    other['non_md'].append(f'{st} {path} (#{unit["number"]})')
-                continue
-            is_target = section_name(path) in TARGET_NAMES
-            e, hunks = analyse(start, end, st, old, new, corpus_ids)
-            e['unit'] = unit['number']
-            e['commits'] = commits_for(unit, old, new)
-            if is_target:
-                targets.append({k: e.get(k) for k in ('status', 'kind', 'old', 'new', 'title', 'commits', 'headings_removed', 'headings_renamed', 'sections_changed')})
-                continue
-            if e['kind'] == 'added':
-                m = re.match(r'docs_v2/\d+\.services/(\d+\.[\w-]+)/0\.index\.md$', path)
-                if m and os.path.dirname(path) not in renamed_into:
-                    name, desc = landing.get(m[1], (e['title'], ''))
-                    e['new_service'] = {'folder': m[1], 'name': name, 'landing_description': desc}
-            nid += 1
-            e['id'] = nid
-            if hunks:
-                fn = os.path.join(a.work, 'diffs', f'{nid:03d}.diff')
-                with open(fn, 'w', encoding='utf-8') as f:
-                    f.write(f'# {e["status"]} {old or ""} -> {new or ""}\n')
-                    f.write('# PRs: ' + '; '.join(f'#{c["pr"]} {c["subject"]}' for c in e['commits']) + f' (landed as {e["commits"][-1]["sha"]})\n')
-                    for h in hunks:
-                        f.write(f'@@ old L{h["old_line"]} new L{h["new_line"]} section #{h["section"]}\n')
-                        f.writelines(f'-{l}\n' for l in h['old'])
-                        f.writelines(f'+{l}\n' for l in h['new'])
-                e['diff_file'] = fn
-            entries.append(e)
+    items = name_status(frm, to)
+    renamed_into = {os.path.dirname(n) for s, o, n in items if s == 'R' and n}
+    for st, old, new in items:
+        path = new or old
+        if path == 'sidebars-v2.js':
+            other['menu_changed'] = commits_for(frm, to, cmap, path)
+            continue
+        if not path.endswith('.md'):
+            if re.search(r'\.(png|jpe?g|gif|svg|webp)$', path, re.I):
+                if st == 'A':
+                    other['images_added'] += 1
+                elif st == 'D':
+                    other['images_removed'] += 1
+            else:
+                other['non_md'].append(f'{st} {path} ({who(commits_for(frm, to, cmap, old, new))})')
+            continue
+        e, hunks = analyse(frm, to, st, old, new, corpus_ids)
+        e['commits'] = commits_for(frm, to, cmap, old, new)
+        e['target'] = is_target(path)
+        if e['commits'] and all(c['skip'] for c in e['commits']):
+            own.append({'kind': e['kind'], 'path': path, 'commits': e['commits']})
+            continue
+        if e['target']:
+            targets.append({k: e.get(k) for k in ('status', 'kind', 'old', 'new', 'title', 'commits', 'headings_removed',
+                                                  'headings_renamed', 'sections_changed')})
+        if e['kind'] == 'added':
+            m = re.match(r'docs_v2/\d+\.services/(\d+\.[\w-]+)/0\.index\.md$', path)
+            if m and os.path.dirname(path) not in renamed_into:
+                name, desc = landing.get(m[1], (e['title'], ''))
+                e['new_service'] = {'folder': m[1], 'name': name, 'landing_description': desc}
+        nid += 1
+        e['id'] = nid
+        if hunks:
+            fn = os.path.join(a.work, 'diffs', f'{nid:03d}.diff')
+            with open(fn, 'w', encoding='utf-8') as f:
+                f.write(f'# {e["status"]} {old or ""} -> {new or ""}\n')
+                f.write(f'# range {frm[:10]}..{to[:10]}; commits: ' + '; '.join(
+                    f'{c["sha"]} {c["date"]} ({", ".join("#" + str(n) for n in c["prs"]) or "no PR"}) {c["subject"]}'
+                    for c in e['commits']) + '\n')
+                for h in hunks:
+                    f.write(f'@@ old L{h["old_line"]} new L{h["new_line"]} section #{h["section"]}\n')
+                    f.writelines(f'-{l}\n' for l in h['old'])
+                    f.writelines(f'+{l}\n' for l in h['new'])
+            e['diff_file'] = fn
+        entries.append(e)
 
     # A removed page and an added page with the same title in the same area were rewritten in a
     # new place: rename detection misses them when most of the text changed.
-    added = {(e['unit'], e['area'], e['title']): e for e in entries if e['kind'] == 'added' and e['title']}
+    added = {(e['area'], e['title']): e for e in entries if e['kind'] == 'added' and e['title']}
     for e in entries:
-        if e['kind'] == 'removed' and (e['unit'], e['area'], e['title']) in added:
-            twin = added[(e['unit'], e['area'], e['title'])]
+        if e['kind'] == 'removed' and (e['area'], e['title']) in added:
+            twin = added[(e['area'], e['title'])]
             twin['kind'], twin['old'] = 'rewritten', e['old']
             e['kind'], e['rewritten_as'] = 'rewritten-away', twin['new']
-    entries.sort(key=lambda e: (area_order(e['area']), e.get('new') or e.get('old'), e['unit']))
+    entries.sort(key=lambda e: (area_order(e['area']), e.get('new') or e.get('old')))
+    prs = w.get('review_prs', [])
     out = {'window': {'start': w['start'], 'end': w['end'], 'base_ref': w['base_ref'], 'base': base,
-                      'prs': [u['number'] for u in units]}, 'entries': entries,
-           'target_changes': targets, 'other': other}
+                      'range': {'from': frm, 'to': to}, 'prs': prs}, 'entries': entries,
+           'target_changes': targets, 'own': own, 'other': other}
     json.dump(out, open(os.path.join(a.work, 'changes.json'), 'w', encoding='utf-8'), indent=1)
 
     kinds = {}
     for e in entries:
         kinds[e['kind']] = kinds.get(e['kind'], 0) + 1
-    md = [f'# Source changes in the PRs merged into development {w["start"]} through {w["end"]}', '',
-          'PRs: ' + (', '.join(f'#{u["number"]}' for u in units) or 'none') + '. Counts: '
+    md = [f'# Changes that landed on development {w["start"]} through {w["end"]}', '',
+          f'Range `{frm[:10]}..{to[:10]}`; PRs: ' + (', '.join(f'#{n}' for n in prs) or 'none') + '. Counts: '
           + ', '.join(f'{k} {v}' for k, v in sorted(kinds.items())) +
-          f'; target pages changed by these PRs: {len(targets)}', '']
+          f'; target pages among them: {len(targets)}. Target pages are sources for the other target pages, never for themselves.', '']
     QUIET = ('links-only', 'frontmatter-only', 'moved', 'rewritten-away')
     quiet = [e for e in entries if e['kind'] in QUIET]
     cur = None
@@ -395,11 +438,10 @@ def main():
         if e['area'] != cur:
             cur = e['area']
             md += [f'## {cur}', '']
-        prs = ', '.join(sorted({f'#{c["pr"]}' if c['pr'] else c['sha'] for c in e['commits']}))
         md.append(f'### [{e["id"]}] {e["kind"]}: {e.get("new") or e.get("old")}')
         if e['status'] == 'R':
             md.append(f'- moved from `{e["old"]}`')
-        md.append(f'- title: {e["title"]}; PRs: {prs}')
+        md.append(f'- title: {e["title"]}; by: {who(e["commits"])}')
         if e.get('new_service'):
             ns = e['new_service']
             md.append(f'- **new service** {ns["name"]} (`{ns["folder"]}`): {ns["landing_description"]}')
@@ -434,18 +476,25 @@ def main():
            f'{len(quiet)} pages changed only links, whitespace, or frontmatter, or moved without a content change:', '']
     md += [f'- {e["kind"]}: `{e.get("new") or e.get("old")}`' + (f' (from `{e["old"]}`)' if e['status'] == 'R' else '')
            + (f' (now `{e["rewritten_as"]}`)' if e.get('rewritten_as') else '') for e in quiet]
-    md += ['', '## Target pages these PRs changed (context, not sources)', '']
+    md += ['', '## Target pages the window changed (never revert or redo these changes)', '']
     for t in targets:
-        prs = ', '.join(sorted({f'#{c["pr"]}' if c['pr'] else c['sha'] for c in t['commits']}))
         extra = ''
         if t.get('headings_removed'):
             extra = '; headings removed: ' + ', '.join('#' + h['anchor'] for h in t['headings_removed'])
-        md.append(f'- {t["kind"]}: `{t.get("new") or t.get("old")}` ({prs}){extra}')
+        md.append(f'- {t["kind"]}: `{t.get("new") or t.get("old")}` ({who(t["commits"])}){extra}')
+    if own:
+        md += ['', '## Changed only by an earlier global docs sync (its output, not a source)', '']
+        md += [f'- {o["kind"]}: `{o["path"]}` ({who(o["commits"])})' for o in own]
     md += ['', '## Other', '', f'- images added or removed: {other["images_added"]} / {other["images_removed"]}',
-           '- sidebars-v2.js changed by: ' + (', '.join(f'#{n}' for n in other['menu_changed']) or 'none')] + [f'- {x}' for x in other['non_md']]
+           '- sidebars-v2.js changed by: ' + (who(other['menu_changed']) if other['menu_changed'] else 'none')]
+    md += [f'- {x}' for x in other['non_md']]
+    if other['repo']:
+        names = {'A': 'added', 'D': 'removed', 'M': 'changed'}
+        md += ['', 'Paths outside the docs that the range changed, by top-level folder (a removed folder can break a step that uses it):', '']
+        md += [f'- `{top}`: ' + ', '.join(f'{n} {names.get(s, s)}' for s, n in sorted(c.items())) for top, c in sorted(other['repo'].items())]
     open(os.path.join(a.work, 'changes.md'), 'w', encoding='utf-8').write('\n'.join(md) + '\n')
-    print(f'{len(entries)} source pages: ' + ', '.join(f'{k} {v}' for k, v in sorted(kinds.items())))
-    print(f'{len(targets)} target pages changed by these PRs (context)')
+    print(f'{len(entries)} changed pages: ' + ', '.join(f'{k} {v}' for k, v in sorted(kinds.items())))
+    print(f'{len(targets)} of them are target pages (sources for the other target pages); {len(own)} changed only by an earlier sync')
     print(f'wrote {os.path.join(a.work, "changes.md")} and {os.path.join(a.work, "changes.json")}')
 
 
