@@ -2315,6 +2315,22 @@ const allSections = [
               "label": "Endpoints and sign-in flow"
             }
           ]
+        },
+        {
+          "type": "category",
+          "label": "Terraform Provider for DIAL",
+          "items": [
+            {
+              "type": "doc",
+              "id": "services/terraform-provider/index",
+              "label": "Overview"
+            },
+            {
+              "type": "doc",
+              "id": "services/terraform-provider/configuration",
+              "label": "Configuration"
+            }
+          ]
         }
       ]
     },
