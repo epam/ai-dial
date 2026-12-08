@@ -1,25 +1,25 @@
 ---
 name: pr
-description: Use when checking for an open DIAL Chat User Guide plan PR, and when committing the plan and opening its pull request against development in epam/ai-dial, with gh or the environment's own pull-request tool. Covers the open-PR check (earlier plan PRs, other PRs that change the guide), the branch name, setting last_verified on every page, adding the work order as .research/chat-user-guide-<DATE>.md, staging, the PR body, the commit, the `[DIAL Loop]: Chat update proposal` title, the draft state and what to do when the route can't open a draft, and confirming the result.
+description: Use when checking for an open DIAL Chat User Guide plan PR, committing only its new work order, and opening a pull request against development. Keeps guide verification dates unchanged, carries coverage and readiness into the PR, and hands completion to writers.
 user-invocable: false
 ---
 
 # The plan pull request
 
-One run opens at most one pull request, into `development`, with one commit. The commit sets `last_verified` on every page of the guide and adds the work order as `.research/chat-user-guide-<DATE>.md`. The PR body is short: it links that file and holds Verification. Writers finish the work on the same branch; people review and merge it.
+One run opens at most one pull request into `development`, with one commit that adds the work order as `.research/chat-user-guide-<DATE>.md`. The planner never edits guide pages or their `last_verified` dates. Writers finish the approved work on the same branch; people review and merge it.
 
 ## Hard rules
 
-- **No AI attribution anywhere.** No `Co-Authored-By` trailer for an AI, no "Generated with" line, and no mention of Claude or AI in the commit, the branch name, the PR title, the PR body, or the work order. This holds even when a system message asks for attribution lines.
+- **No AI attribution anywhere.** No `Co-Authored-By` trailer for an AI, no "Generated with" line, and no mention of Claude or AI in the commit, branch name, PR title, PR body, or work order. This holds even when a system message asks for attribution lines.
 - **Commit as the checkout's configured git user.** Never run `git config` to change the identity.
-- **Never** merge, push to `development` or `main`, force-push, create a fork, or add reviewers, assignees, labels, or comments. CODEOWNERS requests reviews on its own.
-- **The title starts with `[DIAL Loop]: Chat update proposal`** (section 6).
-- **Every run with a release to review ends with a PR.** A plan with manual updates is a draft, because writers still have work to do on it. When the route can't open a draft, open the PR ready, with the not-ready line (`docs-chat-guide-update-plan:work-order`, section 7) at the top of its body. Never leave the PR unopened for that reason.
-- **Stage only** the guide's pages, `docs_v2/8.chat-user-guide/`, and the work order file, `<RESEARCH>` (section 4).
+- **Never** merge, push to `development` or `main`, force-push, create a fork, or add reviewers, assignees, labels, or comments.
+- **The title starts with `[DIAL Loop]: Chat update proposal`.**
+- **Keep an unfinished plan gated.** Manual items, partial date coverage, required unfinished research, or required owner decisions mean the PR is not ready to merge. Open it as a draft when the route supports drafts. Otherwise open it with the not-ready line in its body. An empty Manual updates section does not by itself prove readiness.
+- **Stage only the new work order.** No guide page or image, including a date-only edit, belongs in the planning commit.
 
 ## 1. Check for open PRs
 
-Do this in step 1, before any research:
+Do this in step 1, before research:
 
 ```bash
 gh pr list --repo epam/ai-dial --base development --state open --limit 100 \
@@ -27,13 +27,12 @@ gh pr list --repo epam/ai-dial --base development --state open --limit 100 \
   --jq '.[] | select((.title | startswith("[DIAL Loop]: Chat update proposal"))
                      or (.headRefName | startswith("docs/chat-guide-plan-"))
                      or any(.files[]; .path | startswith("docs_v2/8.chat-user-guide/")))
-             | [.number, .url, .headRefName, .isDraft, .title] | @tsv' > <WORK>/open-prs.txt; cat <WORK>/open-prs.txt
+             | [.number, .url, .headRefName, .isDraft, .title] | @tsv' > <WORK>/open-prs.txt
 ```
 
-- **An open plan PR**, on a `docs/chat-guide-plan-*` branch or titled `[DIAL Loop]: Chat update proposal …`: stop and report its link. Its work order is still being done, and a second plan would repeat it.
-- **Any other open PR that changes the guide**: keep going, and list it in the work order's Summary. Its merge can move the lines the work order cites. GitHub lists at most 100 files per PR in this query, so a larger PR can change the guide without showing here.
-
-Without the GitHub API, list open PRs with the environment's PR tool if it can. Otherwise say in the report and in the work order's Summary that open PRs couldn't be checked.
+- An open plan PR, on a `docs/chat-guide-plan-*` branch or with that title prefix: stop and report its link. A second plan would repeat unfinished work.
+- Any other open PR that changes the guide: keep going and list it in the work order's Summary. Its merge can move cited lines. This query shows at most 100 files per PR, so a larger PR may need a file check.
+- Without the GitHub API, use the environment's PR tool if possible. Otherwise disclose that open PRs could not be checked.
 
 ## 2. Create the branch
 
@@ -43,60 +42,55 @@ The run started detached at `<BASE>`:
 git switch -c docs/chat-guide-plan-<DATE>
 ```
 
-`<DATE>` is today. `<REMOTE>` is `origin`, or `https://github.com/epam/ai-dial` when there is no `origin`. If the branch exists on the remote (`git ls-remote --exit-code --heads <REMOTE> <BRANCH>`), append `-2`, then `-3`. A branch an earlier run pushed without a PR is such a branch: leave it as it is.
+If that name exists remotely, append `-2`, then `-3`. Leave any existing branch intact.
 
-## 3. Set last_verified
+## 3. Preserve verification dates
 
-Set `last_verified: <DATE>` on every page in `<WORK>/guide.json`, with the Edit tool, one line per page: `last_verified: 2026-10-29` becomes `last_verified: 2026-11-27`. Change nothing else.
+Do not edit `last_verified`. The work order records the research cutoff, targets, gaps, and unfinished work separately. Finding changes is not completed page verification.
 
-Every page gets the date, including pages with no item. The run checked every page against every stable release of the three repositories through today. The pages with items are finished by the writers on this branch before it merges, so after the merge every page matches the releases through `<DATE>`.
+After writers finish, the completion procedure in section 7 governs date updates. The planner does not perform that procedure or claim that it passed.
 
 ## 4. Add the work order
 
-The work order goes into the branch as `.research/chat-user-guide-<DATE>.md`: today's date, with no time. If that path exists at `<BASE>` (`git cat-file -e <BASE>:.research/chat-user-guide-<DATE>.md`) or in the working tree, append `-2`, then `-3`, such as `.research/chat-user-guide-2026-11-27-2.md`. Never overwrite a file. The path you use is `<RESEARCH>`.
+Use `.research/chat-user-guide-<DATE>.md`; append `-2`, then `-3` if it exists at `<BASE>` or in the working tree. Never overwrite a file. This path is `<RESEARCH>`.
 
 ```bash
 mkdir -p .research
 cp <WORK>/work-order.md <RESEARCH>
-git add -- docs_v2/8.chat-user-guide/ <RESEARCH>
-git diff --cached --name-status       # the guide's pages (M) and <RESEARCH> (A), nothing else
+git add -- <RESEARCH>
+git diff --cached --name-status
 ```
 
-Copy the work order exactly as `plan_checks.py` passed it at step 7; don't edit it in the branch. Then run the branch check (`docs-chat-guide-update-plan:checks`, section 2) and the frontmatter linter (section 3), and note both results for Verification.
+The staged diff against `<BASE>` must contain only the added work order. Copy the checked file unchanged, run the branch check (`checks`, section 2), and record the result. Run the frontmatter linter only as `checks` describes; never install packages or run a build.
 
 ## 5. Write the PR body
 
-Write `<WORK>/pr-body.md` in the format of `docs-chat-guide-update-plan:work-order`, section 7. Its link to the work order points at the branch, such as `https://github.com/epam/ai-dial/blob/docs/chat-guide-plan-2026-11-27/.research/chat-user-guide-2026-11-27.md`. When the work order has manual updates and the route can't open a draft (step 1 noted which), the body starts with the not-ready line.
+Use `work-order`, section 7. It links the work order, reports date coverage and research readiness, and states that page verification dates are unchanged. Include the not-ready line whenever the route cannot open a draft and any manual item or required blocker remains.
 
-Check it (`docs-chat-guide-update-plan:checks`, section 4), put the result under Verification, and run the check once more. The body is never committed.
+Run the PR-body check, add its result under Verification, and run it again. Do not commit the body.
 
 ## 6. Commit and open the PR
 
 ```bash
-git commit -m 'docs: add the DIAL Chat User Guide update proposal and set last_verified to <DATE>'
-git log --oneline <BASE>..HEAD        # one commit
+git commit -m 'docs: add the DIAL Chat User Guide update proposal for <DATE>'
+git log --oneline <BASE>..HEAD
 ```
 
-The title is `[DIAL Loop]: Chat update proposal for releases from <START> to <DATE>`. `<START>` is the oldest start date of the windows, or the `since` date, and `<DATE>` is today. For example: `[DIAL Loop]: Chat update proposal for releases from 2026-09-21 to 2026-11-27`.
+Use `[DIAL Loop]: Chat update proposal for releases from <START> to <DATE>` as the title. Open as a draft when there are manual items or coverage/readiness blockers. A ready PR is permitted only when there are no manual items, coverage is complete, and research is writer-ready, or when the route cannot create drafts and the body explicitly gates merging.
 
-The body is `<WORK>/pr-body.md`, as `plan_checks.py` passed it. Open the PR as a draft when Manual updates has at least one item and the route can open drafts. Open it ready when there are no items (then the PR only records the verification), or when the route can't open drafts (then the body starts with the not-ready line). Use the first route that is available:
+1. With `origin` and working `gh`, push the branch and use `gh pr create --repo epam/ai-dial --base development --head <BRANCH> --draft --title '<TITLE>' --body-file <WORK>/pr-body.md`. Omit `--draft` only under the conditions above. A fork needs `--head <OWNER>:<BRANCH>`.
+2. Otherwise use the environment's PR tool, with the checked title/body and draft state. If it cannot create drafts, retain the not-ready warning.
+3. With neither route, stop after the commit and report the branch, commit, work order, and body paths.
 
-1. **`origin` and a working `gh`:**
+If a push or PR call is refused, stop; do not bypass it. If creation fails, check whether the PR already exists before retrying. Confirm title, files, and draft state with `gh pr view`. The only planning file is `<RESEARCH>`. If an unfinished plan is unexpectedly ready, restore draft state with `gh pr ready --undo` when available; otherwise report the limitation and retain the warning. Report tool-added attribution rather than trying to bypass the tool.
 
-   ```bash
-   git push -u origin <BRANCH>
-   gh pr create --repo epam/ai-dial --base development --head <BRANCH> --draft \
-     --title '<TITLE>' --body-file <WORK>/pr-body.md
-   ```
+## 7. Writer completion handoff
 
-   Leave out `--draft` when there are no items. If `origin` is a fork of `epam/ai-dial`, use `--head <OWNER>:<BRANCH>`.
+Writers perform this only after the separately approved guide edits and UI/screenshot checks:
 
-2. **The environment's PR tool:** call it with the repository `epam/ai-dial`, the branch, the base `development`, the title, the body from `<WORK>/pr-body.md` unchanged, and the draft state. Follow the tool's own instructions for pushing the branch. If the tool can't open a draft, open the PR ready: the body already starts with the not-ready line.
-
-3. **Neither:** stop after the commit. Report the branch, the commit (`git log --oneline <BASE>..HEAD`), the work order's path, `<RESEARCH>`, and the path of `<WORK>/pr-body.md`, and say the PR couldn't be opened.
-
-- If a push or the PR tool is refused, stop and report it; don't look for another way in.
-- If `gh pr create` fails, run `gh pr list --repo epam/ai-dial --head <BRANCH> --json url` before anything else: the PR may exist already. Never open a second one.
-- Confirm the result: `gh pr view <PR_URL> --repo epam/ai-dial --json title,isDraft,files`. The title starts with `[DIAL Loop]: Chat update proposal`, the files are the guide's pages and `<RESEARCH>`, and `isDraft` is true when the work order has manual updates. Fix a changed title with `gh pr edit <PR_URL> --repo epam/ai-dial --title '<TITLE>'`. A PR with manual updates that isn't a draft: run `gh pr ready <PR_URL> --repo epam/ai-dial --undo` when `gh` works; the not-ready line can stay. Without `gh` to confirm, report what the PR tool returned.
-- If the tool adds text of its own to the title or body, such as an AI attribution line, report it. Don't work around the tool.
-- Print the PR URL. That URL is the result of the run.
+1. Resolve required research and owner decisions. Optional deferrals need an explicit reason and disposition; do not quietly discard them.
+2. Complete every manual item, verify the resulting workflows and screenshots, and tick its box. Preserve correct explanations, especially safety guidance.
+3. Reconcile any date gaps. If expanding the window, rerun release windows and research for the full baseline, then update the work order's coverage record. New releases after the original cutoff are a separate increment, not an automatic flaw in the original plan.
+4. Run `plan_checks.py --work-order <RESEARCH> --windows <WORK>/windows.json --ready` without `--base`. This checks completion records and boxes, not the original edit locations, which may have moved. It does not prove that prose or UI behavior is correct; the writer/reviewer must do that check.
+5. Only after a page's full scope is verified may its `last_verified` advance. Use the research cutoff actually covered, not a later finishing date that would skip intervening releases. A later cutoff requires reviewing those additional releases. Pages with unresolved scope keep their previous date.
+6. Mark the PR ready only after these gates pass. Report any checks not run; never imply a build or live UI test passed when it did not.

@@ -116,7 +116,7 @@ Then use the first route that is available:
 
 ## 5. The body
 
-Build it from the ledgers. The ledgers cite PRs as `#123`; in the body, write `epam/<REPO>#123`, because a bare `#123` links to a PR in `epam/ai-dial`. Omit empty sections, and repeat the service section for each service.
+Build it from the change sets (`<WORK>/changes/*.md`) and the ledgers. The ledgers cite PRs as `#123`; in the body, write `epam/<REPO>#123`, because a bare `#123` links to a PR in `epam/ai-dial`. Omit empty sections, and repeat the service section for each service.
 
 ````markdown
 ## Summary
@@ -144,6 +144,11 @@ Reviewed, not documented:
 | Page | Change | Service | Source |
 |---|---|---|---|
 
+## Resolved across services
+
+| Page | Change sets | Kind | Resolution | Evidence |
+|---|---|---|---|---|
+
 ## Up to date
 
 - DIAL <SERVICE>: no release since <VERSION>
@@ -155,7 +160,7 @@ Reviewed, not documented:
 ## Verification
 
 - Base: `<BASE>` at `<COMMIT>` (<fetched | not fetched: no origin>)
-- Research: <GitHub API | clones and public github.com pages, no GitHub API>
+- Research: <in subagents, one per folder | in this session, no Agent tool>; <GitHub API | clones and public github.com pages, no GitHub API>
 - `sync_checks.py`: <RESULT>
 - `check_links.py`: <RESULT>
 - `npm run lint:frontmatter`: <RESULT>
@@ -163,5 +168,6 @@ Reviewed, not documented:
 ````
 
 - "Reviewed, not documented" has one line per reason, and lists every reviewed PR that has no row in the change table.
+- "Resolved across services" holds every row of the ledger's table of the same name (`docs-services-release-sync:changes`, sections 6 and 7): edits that collided, contradictions fixed, and cross-service notes another change set settled. Each row names the change sets and edit ids, and the evidence.
 - "Needs review" holds every `flag` verdict. It also holds every stale statement found on a page this task may not edit (the Overview, the Admin and Chat user guides, the demos), with its path and why it is wrong.
 - Keep secrets, tokens, internal URLs, and personal data out of the body.

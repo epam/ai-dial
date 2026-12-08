@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Where the window's source changes touch the four target sections.
+"""Where the window's changes touch the target pages: 1.overview.md and the four guide sections.
 
 Usage (from the root of the epam/ai-dial checkout, at the window's end):
-  python3 -I impact.py --work <WORK> [--section understand-dial ...]
+  python3 -I impact.py --work <WORK> [--section overview|understand-dial|... ...]
 
 Reads <WORK>/changes.json (source_changes.py) and, when present, <WORK>/releases.json
 (release_digest.py). Searches the target pages in the working tree and writes <WORK>/impact.md
 and <WORK>/impact.json: for each target page, the triggers that point at it, ranked high,
-medium, or low, with the line, its text, and the source entry. Triggers:
+medium, or low, with the line, its text, and the source entry. A changed target page is a source
+for the other target pages, never for itself. Pages in 2.understand-dial/5.security-and-governance/
+are marked read only: what they need is a suggestion in the PR body, never an edit. Triggers:
   link     the page links to a source page that changed, moved, or was removed; high when the
            link's anchor is a changed, renamed, or removed section, or the target is gone
   id       the page names an identifier that a source page removed; high when no source page
@@ -27,6 +29,7 @@ from collections import defaultdict
 
 D = 'docs_v2'
 TARGET_NAMES = ('understand-dial', 'connecting-to-dial', 'building-with-dial', 'operating-dial')
+SECURITY = re.compile(r'^docs_v2/\d+\.understand-dial/\d+\.security-and-governance/')
 LINK = re.compile(r'\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
 FENCE = re.compile(r'^\s*(```|~~~)')
 RANK = {'high': 0, 'medium': 1, 'low': 2}
@@ -45,6 +48,11 @@ def target_pages(sections):
     out = {}
     for sec in sorted(os.listdir(D)):
         name = re.sub(r'^\d+\.', '', sec)
+        if name == 'overview.md':
+            if not sections or 'overview' in sections:
+                p = os.path.join(D, sec)
+                out[p] = open(p, encoding='utf-8').read().split('\n')
+            continue
         if name not in TARGET_NAMES or (sections and name not in sections):
             continue
         for root, _, files in os.walk(os.path.join(D, sec)):
@@ -53,6 +61,11 @@ def target_pages(sections):
                     p = os.path.join(root, f)
                     out[p] = open(p, encoding='utf-8').read().split('\n')
     return out
+
+
+def who(commits):
+    refs = {f'#{n}' for c in commits for n in c.get('prs', [])} | {c['sha'] for c in commits if not c.get('prs')}
+    return ', '.join(sorted(refs, key=lambda r: (not r.startswith('#'), r))) or '—'
 
 
 def token_re(s):
@@ -116,8 +129,11 @@ def main():
 
     trig = defaultdict(list)
     fired = set()
+    cur = {'self': None}   # a changed target page is never a source for itself
 
     def add(page, level, kind, line, why, entry):
+        if page == cur['self']:
+            return
         text = pages[page][line - 1].strip() if line else ''
         trig[page].append({'level': level, 'kind': kind, 'line': line, 'why': why, 'entry': entry,
                            'text': text[:240]})
@@ -132,8 +148,8 @@ def main():
 
     for e in ch['entries']:
         eid = f'[{e["id"]}] {e.get("new") or e.get("old")}'
-        prs = ', '.join(sorted({f'#{c["pr"]}' if c['pr'] else c['sha'] for c in e['commits']}))
-        ref = f'{eid} ({prs})'
+        ref = f'{eid} ({who(e["commits"])})'
+        cur['self'] = os.path.normpath(e.get('new') or e.get('old')) if e.get('target') else None
         kind = e['kind']
         if kind in ('removed', 'rewritten-away') or (e['status'] == 'R' and e.get('old')):
             for p, n, frag, url in links.get(os.path.normpath(e['old']), []):
@@ -187,6 +203,7 @@ def main():
                     add(p, 'low', 'hub', 0, f'links {len(fs)} service folders and never names {name}; is it a complete list?', ref)
 
     rel_unmatched = []
+    cur['self'] = None
     for rel in releases:
         n = rel['release']
         prev = rel.get('previous')
@@ -253,23 +270,28 @@ def main():
     order = sorted(trig, key=lambda p: (-sum(t['level'] == 'high' for t in trig[p]), -sum(t['level'] == 'medium' for t in trig[p]), p))
     counts = {l: sum(t['level'] == l for p in trig for t in trig[p]) for l in RANK}
     hit_entries = {t["entry"].split(" (")[0] for p in trig for t in trig[p]}
-    silent, trivial = [], 0
+    silent, trivial, target_silent = [], 0, 0
     for e in ch['entries']:
         if f'[{e["id"]}] {e.get("new") or e.get("old")}' in hit_entries or e['kind'] not in ('changed', 'added', 'rewritten', 'removed'):
             continue
         if e['area'].startswith('releases/'):
             continue  # read releases.md instead
+        if e.get('target'):
+            target_silent += 1
+            continue  # listed in changes.md; a target page needs no trigger to be read
         if e['kind'] == 'changed' and set(e.get('sections_changed', [])) <= {'further-reading'}:
             trivial += 1
             continue
         silent.append(e)
 
-    md = [f'# Impact on the target sections', '',
+    md = [f'# Impact on the target pages', '',
           f'Window {ch["window"]["start"][:10]}..{ch["window"]["end"][:10]}. Triggers: {counts["high"]} high, {counts["medium"]} medium, '
-          f'{counts["low"]} low, on {len(trig)} of {len(pages)} target pages.', '']
+          f'{counts["low"]} low, on {len(trig)} of {len(pages)} target pages. Pages marked "read only" are in '
+          '`2.understand-dial/5.security-and-governance/`: their verdict is `suggest`, never `update`.', '']
     for p in order:
         c = {l: sum(t['level'] == l for t in trig[p]) for l in RANK}
-        md += [f'## {p} ({c["high"]} high, {c["medium"]} medium, {c["low"]} low)', '']
+        ro = ' — read only: suggest' if SECURITY.match(p) else ''
+        md += [f'## {p} ({c["high"]} high, {c["medium"]} medium, {c["low"]} low){ro}', '']
         for t in trig[p]:
             loc = ('L' + ', L'.join(str(x) for x in t.get('lines', [t['line']]))) if t['line'] else 'page'
             md.append(f'- [{t["level"]}] {t["kind"]} {loc}: {t["why"]} — {t["entry"]}')
@@ -277,12 +299,12 @@ def main():
                 md.append(f'  > {t["text"]}')
         md.append('')
     md += ['## Source entries with no trigger', '',
-           'No target page links, names, or lists what these changed. Check each against the topic map in `docs-services-review-and-update-relatives:sections`. '
-           f'Not listed: release documents (see releases.md) and {trivial} pages whose only change is in Further reading.', '']
+           'No target page links, names, or lists what these changed. Check each against the topic map in `docs-services-review-and-update-relatives:sections` and the month summary. '
+           f'Not listed: release documents (see releases.md), {trivial} pages whose only change is in Further reading, '
+           f'and {target_silent} changed target pages with no trigger on another target page (see changes.md).', '']
     for e in silent:
-        prs = ', '.join(sorted({f'#{c["pr"]}' if c['pr'] else c['sha'] for c in e['commits']}))
         extra = f'; sections {", ".join("#" + s for s in e.get("sections_changed", []))}' if e.get('sections_changed') else ''
-        md.append(f'- [{e["id"]}] {e["kind"]} `{e.get("new") or e.get("old")}` — {e.get("title", "")} ({prs}){extra}')
+        md.append(f'- [{e["id"]}] {e["kind"]} `{e.get("new") or e.get("old")}` — {e.get("title", "")} ({who(e["commits"])}){extra}')
     if releases:
         md += ['', '## Release features no target page names', '']
         md += [f'- {x}' for x in rel_unmatched] or ['- none']

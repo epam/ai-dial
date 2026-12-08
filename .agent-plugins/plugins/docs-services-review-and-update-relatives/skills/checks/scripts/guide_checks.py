@@ -1,31 +1,36 @@
 #!/usr/bin/env python3
-"""Scope, frontmatter, style, and readability checks for a guide alignment run.
+"""Scope, read-only folder, last_verified, frontmatter, style, and readability checks for a global
+docs sync run.
 
 Usage (from the root of the epam/ai-dial checkout):
-  python3 -I guide_checks.py [--base BASE] [--section understand-dial ...] [--allow-last-verified]
+  python3 -I guide_checks.py [--base BASE] [--date YYYY-MM-DD] [--section overview|understand-dial|... ...]
 
-BASE defaults to origin/development, else the local development branch. Compares the working
-tree (committed or not, plus untracked files under docs_v2/) with BASE.
-  scope        every changed path is an existing page in a target section (the four, or the
-               ones given with --section); no page is added, removed, or renamed, and
-               sidebars-v2.js doesn't change
-  frontmatter  existing pages keep every field, last_verified included (unless
-               --allow-last-verified, used only when the run's options include set last_verified); new pages
-               have every field
-  style        on added lines only. Errors: banned words, Next steps or Related headings, MDX
-               hazards (bare <...> or {...}), absolute or docs.dialx.ai links, code fences
-               without a language, headings below H4. Warnings: branch-pinned GitHub links,
-               localhost in code, sentences over 30 words, exclamation marks, changelog wording
-  admonitions  a new admonition takes the form its page uses: ::: blocks, or a bold label and a
-               blockquote. A page with neither takes its folder's form, then its section's
-               (::: in Understand DIAL and Operating DIAL, bold labels in Connecting to DIAL;
-               Building with DIAL follows the folder). Labels: Note, Tip, Warning. :::info only
-               on a page that already has one
-  readability  warnings: a page that grows by more than 150 words or 15%, a new heading, a new
-               table on an explanation or landing page, an added paragraph of more than 5
-               sentences, an added line copied from a source page, an unspaced em dash or a
-               double hyphen on a page that writes spaced em dashes
-Exit code 1 when any error is found.
+BASE defaults to origin/development, else the local development branch; --date defaults to today.
+Compares the working tree (committed or not, plus untracked files under docs_v2/) with BASE. The
+targets are docs_v2/1.overview.md (section "overview") and the four guide sections, or the ones
+given with --section.
+  scope          every changed path is an existing page of a target; no page is added, removed,
+                 or renamed, and sidebars-v2.js doesn't change
+  read only      a page in 2.understand-dial/5.security-and-governance/ changes nothing but its
+                 last_verified line; what it needs goes into the PR body as a suggestion
+  last_verified  every page of the targets, changed or not, has last_verified equal to --date
+  frontmatter    no other frontmatter field changes
+  style          on added lines of pages with content changes. Errors: banned words, Next steps or
+                 Related headings, MDX hazards (bare <...> or {...}), absolute or docs.dialx.ai
+                 links, code fences without a language, headings below H4. Warnings:
+                 branch-pinned GitHub links, localhost in code, sentences over 30 words,
+                 exclamation marks, changelog wording
+  admonitions    a new admonition takes the form its page uses: ::: blocks, or a bold label and a
+                 blockquote. A page with neither takes its folder's form, then its section's
+                 (::: in the Overview, Understand DIAL, and Operating DIAL, bold labels in
+                 Connecting to DIAL; Building with DIAL follows the folder). Labels: Note, Tip,
+                 Warning. :::info only on a page that already has one
+  readability    warnings: a page that grows by more than 150 words or 15%, a new heading, a new
+                 table on an explanation or landing page, an added paragraph of more than 5
+                 sentences, an added line copied from a source page, an unspaced em dash or a
+                 double hyphen on a page that writes spaced em dashes
+It prints the pages with content changes (the "Files to review" of the PR) apart from the pages
+whose only change is last_verified. Exit code 1 when any error is found.
 """
 import argparse
 import os
@@ -33,10 +38,12 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from datetime import date
 
 TARGET_NAMES = ('understand-dial', 'connecting-to-dial', 'building-with-dial', 'operating-dial')
-SECTION_FORM = {'understand-dial': 'colon', 'connecting-to-dial': 'bold', 'operating-dial': 'colon'}
-REQUIRED = ('title', 'type', 'persona', 'component', 'last_verified', 'owner')
+ALL_TARGETS = ('overview',) + TARGET_NAMES
+SECURITY = re.compile(r'^docs_v2/\d+\.understand-dial/\d+\.security-and-governance/')
+SECTION_FORM = {'overview': 'colon', 'understand-dial': 'colon', 'connecting-to-dial': 'bold', 'operating-dial': 'colon'}
 BANNED = re.compile(r'\b(simply|just|easy|easily|obviously|please note|it should be noted|click here|'
                     r'our product|ai-powered|cutting-edge|best-in-class)\b', re.I)
 CLOSING = re.compile(r'^#{2,6}\s+(next steps|related\b.*|see also|where to go next)\s*$', re.I)
@@ -55,6 +62,33 @@ def git(*args):
 def section_of(path):
     p = path.split('/')
     return re.sub(r'^\d+\.', '', p[1]) if len(p) > 1 and p[0] == 'docs_v2' else ''
+
+
+def target_of(path):
+    """overview, a guide section name, or '' for a path outside the targets."""
+    sec = section_of(path)
+    return 'overview' if sec == 'overview.md' else sec if sec in TARGET_NAMES else ''
+
+
+def target_files(allowed):
+    out = []
+    for sec in sorted(os.listdir('docs_v2')):
+        p = os.path.join('docs_v2', sec)
+        if target_of(p) not in allowed:
+            continue
+        if os.path.isfile(p):
+            out.append(p)
+        else:
+            out += [os.path.join(r, f) for r, _, fs in os.walk(p) for f in fs if f.endswith('.md')]
+    return sorted(out)
+
+
+def strip_lv(text):
+    """The text with its frontmatter last_verified value blanked, to tell a date update from an edit."""
+    m = re.match(r'---\n(.*?\n)---\n', text, re.S)
+    if not m:
+        return text
+    return '---\n' + re.sub(r'^last_verified:.*$', 'last_verified:', m[1], count=1, flags=re.M) + '---\n' + text[m.end():]
 
 
 def frontmatter(text):
@@ -118,7 +152,7 @@ def folder_form(path):
         return 'colon'
     if c['bold'] > c['colon']:
         return 'bold'
-    return SECTION_FORM.get(section_of(path))
+    return SECTION_FORM.get(target_of(path))
 
 
 def norm(s):
@@ -166,7 +200,7 @@ def source_lines():
     for root, _, files in os.walk('docs_v2'):
         for f in files:
             p = os.path.join(root, f)
-            if not f.endswith('.md') or section_of(p) in TARGET_NAMES:
+            if not f.endswith('.md') or target_of(p):
                 continue
             for l in open(p, encoding='utf-8'):
                 for sent in sentences(norm(l)):
@@ -287,52 +321,65 @@ def style(path, status, base_text, added, errors, warnings, copied_from, page_ty
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--base', help='default: origin/development, else the local development branch')
-    ap.add_argument('--section', action='append', default=[], help='target sections this run may edit')
-    ap.add_argument('--allow-last-verified', action='store_true')
+    ap.add_argument('--date', default=date.today().isoformat(), help='the last_verified every target page must carry')
+    ap.add_argument('--section', action='append', default=[], choices=ALL_TARGETS, help='targets this run may edit')
     a = ap.parse_args()
-    allowed = set(a.section) or set(TARGET_NAMES)
+    allowed = set(a.section) or set(ALL_TARGETS)
     if not a.base:
         a.base = next((r for r in ('origin/development', 'development')
                        if git('rev-parse', '--verify', '-q', f'{r}^{{commit}}').returncode == 0), None)
         if not a.base:
             sys.exit('no origin/development and no local development branch; pass --base')
-    errors, warnings, report = [], [], []
+    errors, warnings, report, content, lv_only = [], [], [], [], 0
     items = changes(a.base)
     copied = source_lines()
     for status, path, old in items:
-        sec = section_of(path)
+        kind = target_of(path)
         if path == 'sidebars-v2.js':
-            kind = 'menu'
-            errors.append('sidebars-v2.js changed; a guide alignment adds, removes, and renames no page')
-        elif sec in allowed:
-            kind = sec
-            if path.endswith('.md') and status in ('A', 'D', 'R'):
-                errors.append(f'{path}: page {"added" if status == "A" else "removed" if status == "D" else "renamed"}; '
-                              'a guide alignment adds, removes, and renames no page; flag the need instead')
-        else:
-            kind = 'OUT OF SCOPE'
+            errors.append('sidebars-v2.js changed; a global docs sync adds, removes, and renames no page')
+            report.append(f'{status} menu  {path}')
+            continue
+        if kind not in allowed:
             errors.append(f'{path}: out of scope for this run; undo it')
-        report.append(f'{status} {kind:<20} {path}')
-        if not path.endswith('.md') or status == 'D' or kind == 'OUT OF SCOPE':
+            report.append(f'{status} OUT OF SCOPE  {path}')
+            continue
+        if path.endswith('.md') and status in ('A', 'D', 'R'):
+            errors.append(f'{path}: page {"added" if status == "A" else "removed" if status == "D" else "renamed"}; '
+                          'a global docs sync adds, removes, and renames no page; flag the need instead')
+            report.append(f'{status} {kind}  {path}')
+        if not path.endswith('.md') or status != 'M':
             continue
         text = open(path, encoding='utf-8').read()
-        cur = frontmatter(text)
-        base_text = git('show', f'{a.base}:{old}').stdout if status in ('M', 'R') else ''
-        if status in ('M', 'R'):
-            prev = frontmatter(base_text)
-            for k in sorted(set(prev) | set(cur)):
-                if prev.get(k) != cur.get(k) and not (k == 'last_verified' and a.allow_last_verified):
-                    errors.append(f'{path}: frontmatter "{k}" changed ({prev.get(k)!r} -> {cur.get(k)!r}); keep it')
-            ob, nb = words(body(base_text)), words(body(text))
-            if nb - ob > max(150, ob * 0.15):
-                warnings.append(f'{path}: grew by {nb - ob} words ({ob} -> {nb}); check the proportion rules in docs-services-review-and-update-relatives:impact')
-        else:
-            for k in REQUIRED:
-                if not cur.get(k, '').strip('"'):
-                    errors.append(f'{path}: new page lacks frontmatter "{k}"')
+        base_text = git('show', f'{a.base}:{old}').stdout
+        prev, cur = frontmatter(base_text), frontmatter(text)
+        for k in sorted(set(prev) | set(cur)):
+            if k != 'last_verified' and prev.get(k) != cur.get(k):
+                errors.append(f'{path}: frontmatter "{k}" changed ({prev.get(k)!r} -> {cur.get(k)!r}); keep it')
+        if strip_lv(base_text) == strip_lv(text):
+            lv_only += 1
+            continue
+        if SECURITY.match(path):
+            errors.append(f'{path}: read only; only last_verified may change here. Undo the edit and put it in the PR body '
+                          'under "Suggested changes: Security and governance"')
+            continue
+        content.append(path)
+        ob, nb = words(body(base_text)), words(body(text))
+        if nb - ob > max(150, ob * 0.15):
+            warnings.append(f'{path}: grew by {nb - ob} words ({ob} -> {nb}); check the proportion rules in docs-services-review-and-update-relatives:impact')
         style(path, status, base_text, added_lines(a.base, path, status), errors, warnings, copied, cur.get('type', ''))
 
-    print(f'changed paths vs {a.base}: {len(items)}')
+    pages = target_files(allowed)
+    stale = [p for p in pages if frontmatter(open(p, encoding='utf-8').read()).get('last_verified', '').strip('"\'') != a.date]
+    for p in stale[:20]:
+        errors.append(f'{p}: last_verified is {frontmatter(open(p, encoding="utf-8").read()).get("last_verified")!r}, expected {a.date}')
+    if len(stale) > 20:
+        errors.append(f'... and {len(stale) - 20} more target pages without last_verified: {a.date}')
+
+    print(f'changed paths vs {a.base}: {len(items)}; target pages: {len(pages)} in {", ".join(sorted(allowed))}')
+    print(f'pages with content changes: {len(content)} (the "Files to review" of the PR)')
+    for p in content:
+        print('  ' + p)
+    print(f'pages whose only change is last_verified: {lv_only}; target pages without last_verified {a.date}: {len(stale)}')
     for r in report:
         print('  ' + r)
     print(f'errors: {len(errors)}')

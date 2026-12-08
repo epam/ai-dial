@@ -41,7 +41,10 @@ Output (--out), one entry per repository under "repos":
   candidates_ignored  release-candidate tags published inside the window
   drafts_ignored      the number of draft releases the API showed
 The top level holds "today", "start_dates", "mode" (last_verified, or since when --since set one
-date for every page), and "pages_by_date" (from the inventory).
+date for every page), and "pages_by_date" (the original inventory dates, never overwritten).
+"coverage_status" is complete or partial. "coverage_gaps" lists each page whose verified date
+precedes --since, with an inclusive start and exclusive end, or whose baseline is unknown.
+Complete describes the selected date coverage only, not whether the research is finished.
 
 Stdout: a short summary per repository. It only reads: it never edits, commits, pushes, or writes
 to GitHub. Exit 0 when the run can go on; exit 1 with a "STOP: <reason>" line when a repository's
@@ -159,6 +162,25 @@ def window(repo, items, starts, today):
     }
 
 
+def coverage_gaps(pages_by_date, since):
+    """Preserve excluded date intervals; a requested cutoff is not verification."""
+    gaps = []
+    for verified, pages in sorted(pages_by_date.items()):
+        if verified != 'missing':
+            date.fromisoformat(verified)
+        for page in pages:
+            if verified == 'missing':
+                gaps.append({'page': page, 'from': None, 'to_exclusive': since,
+                             'reason': 'no verified baseline'})
+            elif since and verified < since:
+                gaps.append({'page': page, 'from': verified, 'to_exclusive': since,
+                             'reason': 'since excludes earlier releases'})
+    if not pages_by_date:
+        gaps.append({'page': None, 'from': None, 'to_exclusive': since,
+                     'reason': 'no guide inventory supplied'})
+    return gaps
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--inventory')
@@ -187,8 +209,10 @@ def main():
             stop(f'start date {d} is after today ({a.today})')
     files = dict(x.split('=', 1) for x in a.from_json)
 
+    gaps = coverage_gaps(pages_by_date, a.since)
     result = {'today': a.today, 'start_dates': starts, 'mode': 'since' if a.since else 'last_verified',
-              'pages_by_date': pages_by_date, 'repos': {}}
+              'pages_by_date': pages_by_date, 'coverage_status': 'partial' if gaps else 'complete',
+              'coverage_gaps': gaps, 'repos': {}}
     for repo in a.repo or REPOS:
         items, source, why = None, None, []
         if repo in files:
@@ -210,6 +234,11 @@ def main():
     with open(a.out, 'w', encoding='utf-8') as f:
         json.dump(result, f, indent=2, ensure_ascii=False)
     print(f'window    start dates {", ".join(starts)}; today {a.today}')
+    print(f'coverage  {result["coverage_status"]} (date coverage, not completed research)')
+    for gap in gaps:
+        print(f'  GAP     {gap["page"] or "all pages"}: '
+              f'{gap["from"] or "unknown baseline"} -> {gap["to_exclusive"] or "unknown end"} '
+              f'(end excluded; {gap["reason"]})')
     for repo, w in result['repos'].items():
         base = ', '.join(f'{d}: {b["tag"]}' for d, b in w['baselines'].items())
         print(f'{repo}  ({w["source"]})')

@@ -4,7 +4,7 @@
 Usage (from the root of the epam/ai-dial checkout):
   python3 -I repo_refs.py [--base BASE] [--added-only] [FILE ...]
 
-With no FILE, every page of the four target sections is checked. It finds:
+With no FILE, every target page is checked: 1.overview.md and the four guide sections. It finds:
   - links to https://github.com/epam/ai-dial/blob|tree/<ref>/<path>;
   - `cd ai-dial/<path>` in a code block, the step after cloning this repository;
   - backticked paths whose first segment is, or once was, a top-level directory here and is
@@ -73,7 +73,10 @@ def main():
     files = a.files
     if not files:
         for sec in sorted(os.listdir('docs_v2')):
-            if re.sub(r'^\d+\.', '', sec) in TARGET_NAMES:
+            name = re.sub(r'^\d+\.', '', sec)
+            if name == 'overview.md':
+                files.append(os.path.join('docs_v2', sec))
+            elif name in TARGET_NAMES:
                 for root, _, fs in os.walk(os.path.join('docs_v2', sec)):
                     files += [os.path.join(root, f) for f in fs if f.endswith('.md')]
     top_now = set(git('ls-tree', '--name-only', base).stdout.split())

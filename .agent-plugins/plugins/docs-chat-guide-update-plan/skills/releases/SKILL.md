@@ -17,7 +17,7 @@ python3 -I "${CLAUDE_SKILL_DIR}/scripts/release_windows.py" --inventory <WORK>/g
   > <WORK>/windows.txt 2>&1; echo "exit=$?"; cat <WORK>/windows.txt
 ```
 
-With `since <DATE>` in the run's input, add `--since <DATE>`: one window for every page.
+With `since <DATE>` in the run's input, add `--since <DATE>`. The selected window starts there, but the original `pages_by_date` remains in the output. `coverage_gaps` lists excluded per-page intervals (inclusive verified date, exclusive `since`) and unknown baselines. `coverage_status: partial` must be carried into the work order; it is not full guide verification. To close a gap, review the omitted interval and regenerate windows for the full baseline. Even `complete` means complete date coverage only, not completed research.
 
 What it decides, and why:
 
@@ -31,7 +31,9 @@ It prints, per repository, the baselines, the target, the releases it reviews, a
 
 Without the GitHub API, the script falls back to the public REST API. When neither works but the environment's own GitHub tool can list releases, save its result per repository as a JSON array with the REST fields (`tag_name`, `published_at`, `prerelease`, `draft`, `html_url`, `body`). Then pass `--from-json epam/<REPO>=<FILE>` for each.
 
-For the summary, also note which versions the latest DIAL platform release pins: `git show <BASE>:docs/releases/<N>/upgrade-to-<N>.md` for the highest `<N>` under `docs/releases/`, and its `ai-dial-chat`, `ai-dial-quickapps-backend`, and `ai-dial-quickapps-frontend` lines. The plan follows the repositories' own releases, which can be newer. Writers need to know when a deployment on the platform release doesn't have a change yet.
+For the summary, note the exact DIAL platform pins from `git show <BASE>:docs/releases/<N>/upgrade-to-<N>.md`. The plan may follow later stable component releases; distinguish that target from what a platform-pinned deployment contains.
+
+**Platform completeness check, not just pins:** read both the target release notes and upgrade guide at `<BASE>`. Inventory every Chat-relevant item, including configuration-dependent features and cross-component behavior. Give these items stable `platform:P<N>` IDs before drafting, and reconcile them against the component findings and current guide in the work order's coverage record. Verify applicability at the actual component tags; a platform note is a lead, not implementation proof. A relevant item predating a requested `since` still needs a disposition and must not be silently excluded. If all three component repositories are up to date, this platform check still runs before deciding there is no work.
 
 ## 2. Start the researchers
 
@@ -47,6 +49,7 @@ Research <REPO> for the DIAL Chat User Guide update plan.
 - Work folder: <WORK>
 - Release windows: <WORK>/windows.json (your repository: "<REPO>"; target <TARGET>)
 - Windows by page: <DATE>: <FROM> → <TARGET>, pages <PAGES>; <DATE>: …
+- Original page dates and date gaps: <DATES/GAPS from windows.json; do not treat since as verification>
 - Guide inventory: <WORK>/guide.json
 - Checkout root (read only): <CHECKOUT>
 - GitHub access: <gh works | public REST API only | none: use the clone and the notes in windows.json>
@@ -67,7 +70,8 @@ A researcher can take ten minutes or more. In a `claude -p` run, background work
 For each repository, check:
 
 - `<WORK>/research/<NAME>/findings.md` exists, starts with `# Findings:`, and lists the windows.
-- Every finding has Kind, What a user sees, UI path, Shipped in, Evidence, Guide, and Proposed item.
+- Every finding has Kind, What a user sees, UI path, Shipped in, Condition, Evidence, Guide, Workflow check, and Proposed item. Evidence establishes controlling behavior, not just that a translation key exists.
+- A required unresolved host/package/runtime behavior is recorded as Not settled with the exact missing evidence; do not accept an executable recommendation for it.
 - `ui_changes.json` exists, so text_hits.py can read it.
 - Its "Not settled" items are things to carry to "Needs review", not to drop.
 
