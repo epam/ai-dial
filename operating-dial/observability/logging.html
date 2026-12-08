@@ -17,8 +17,8 @@
 
 
 <script src="https://app.termly.io/resource-blocker/ee6eaad1-eb8b-4d84-9528-1c504269dd62?autoBlock=on"></script><link rel="stylesheet" href="/assets/css/styles.b81f3a0f.css">
-<script src="/assets/js/runtime~main.87c3ec1c.js" defer="defer"></script>
-<script src="/assets/js/main.13df7bc6.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.df8ead2d.js" defer="defer"></script>
+<script src="/assets/js/main.5e6d20c0.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
 <svg style="display: none;"><defs>
@@ -57,7 +57,7 @@
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="forward-logs-to-an-aggregator">Forward logs to an aggregator<a href="#forward-logs-to-an-aggregator" class="hash-link" aria-label="Direct link to Forward logs to an aggregator" title="Direct link to Forward logs to an aggregator" translate="no">​</a></h2>
 <p>To send logs somewhere other than standard output, override <code>logger.config</code> with a Vector sink for your aggregator. Vector supports sinks for Elasticsearch, Loki, HTTP endpoints, and many others. Keep the <code>core_logs</code> source and replace or add to the <code>sinks</code> block.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="send-usage-logs-to-blob-storage">Send usage logs to blob storage<a href="#send-usage-logs-to-blob-storage" class="hash-link" aria-label="Direct link to Send usage logs to blob storage" title="Direct link to Send usage logs to blob storage" translate="no">​</a></h2>
-<p><a class="" href="/services/analytics/index">DIAL Analytics</a> ingests usage logs from Azure Blob Storage or AWS S3. The <code>dial-core</code> chart ships no blob sink: the default <code>console</code> sink above writes to standard output only, so add a Vector <a href="https://vector.dev/docs/reference/configuration/sinks/azure_blob/" target="_blank" rel="noopener noreferrer" class=""><code>azure_blob</code></a> or <a href="https://vector.dev/docs/reference/configuration/sinks/aws_s3/" target="_blank" rel="noopener noreferrer" class=""><code>aws_s3</code></a> sink that reads <code>core_logs</code>.</p>
+<p><a class="" href="/services/analytics/index">DIAL Analytics</a> ingests usage logs from Azure Blob Storage, AWS S3, or Google Cloud Storage. The <code>dial-core</code> chart ships no blob sink: the default <code>console</code> sink above writes to standard output only, so add a Vector <a href="https://vector.dev/docs/reference/configuration/sinks/azure_blob/" target="_blank" rel="noopener noreferrer" class=""><code>azure_blob</code></a> or <a href="https://vector.dev/docs/reference/configuration/sinks/aws_s3/" target="_blank" rel="noopener noreferrer" class=""><code>aws_s3</code></a> sink that reads <code>core_logs</code>.</p>
 <p>The object layout is the contract between the sink and DIAL Analytics. By default, Analytics looks for gzip-compressed log files in the container or bucket <code>BLOB_BUCKET</code>, under a date path with a date prefix in each file name:</p>
 <table><thead><tr><th>Part</th><th>Analytics setting</th><th>Default</th></tr></thead><tbody><tr><td>Container or bucket</td><td><code>BLOB_BUCKET</code></td><td><code>logs</code></td></tr><tr><td>Base path</td><td><code>SYNC_PATH_PREFIX</code></td><td><code>logs</code></td></tr><tr><td>Date directory</td><td><code>SYNC_DATE_PATH_PATTERN</code></td><td><code>yyyy/MM/dd</code></td></tr><tr><td>File name prefix, followed by an epoch</td><td><code>SYNC_FILE_NAME_PREFIX_PATTERN</code></td><td><code>&#x27;date=&#x27;yyyy-MM-dd</code></td></tr></tbody></table>
 <p><strong>Warning</strong></p>
