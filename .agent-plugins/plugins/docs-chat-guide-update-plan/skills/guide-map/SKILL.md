@@ -26,6 +26,7 @@ The routing below is a hint of where to look, never proof: the source at the tar
 | `4.files.md` | File Manager | Sidebar → **File Manager**: tabs **All**, **My files**, **Shared**, **Organization**; **Add**, **Sort**, an item's menu |
 | `5.sharing-and-publishing.md` | Sharing and publishing | an item's menu (in **Chats and tasks**, or **···** in a Catalog details panel) → **Share**, **Publish**, **Revoke access**, **Unpublish** |
 | `6.usage-and-settings.md` | Usage and settings | Sidebar bottom → your name → **Settings** (**Preferences**, **Extensions**); the bar-chart icon → **Usage** |
+| `7.projects.md` | Projects | Sidebar → **Projects** → **New project** or a project card; instructions/context, project chats/outputs, edit, pin, share, publish, delete |
 
 Write a UI path as the clicks a user makes, joined by `→`, with the UI's own words: `Catalog → Create → Quick App → Configuration → Advanced settings`. Take the words from the target's string file, not from the page, because the page may be the stale part.
 
@@ -53,6 +54,7 @@ Paths are at the `1.3.7` tag of ai-dial-chat, `0.4.0` of ai-dial-quickapps-front
 | `4.files.md` | `dialFileManager`, `fileDnd`, `attachments` | `apps/chat/src/pages/DialFileManagerPage`, the `@epam/ai-dial-react-file-manager` package | frontend: `src/components/common/FileManagerModal` |
 | `5.sharing-and-publishing.md` | `share`, `publish`, `publishAccessRules`, `conversationPublish`, `conversationUnpublish` | `libs/share`, `libs/publish-panel`, `apps/chat/src/pages/*SharedInvitation` | |
 | `6.usage-and-settings.md` | `settings`, `chatSettings`, `usage`, `auth`, `userConfig`, `extensions`, `halloween`, `newYear` | `libs/settings-panel`, `libs/usage-dashboard`, `libs/celebrations`, `apps/chat/src/pages/SettingsPage` | |
+| `7.projects.md` | `projects` | `libs/projects`, `apps/chat/src/pages/Project*`, `apps/chat/src/components/Project*`, `apps/chat-api/src/projects` | runtime: project instructions/context consumption, only where verified |
 
 Every page also depends on the shared namespaces `basic` and `buttons`, and on `@epam/ai-dial-ui-kit`, whose version bump can restyle every screenshot.
 
@@ -60,14 +62,16 @@ Feature toggles decide whether a user sees a part of the UI at all: `ENABLED_UI_
 
 ## 3. UI with no page
 
-These areas of ai-dial-chat have no page in the guide at `1.3.7`: **Projects** (`projects` strings, `libs/projects`, `apps/chat/src/pages/Project*`, behind `PROJECTS_ENABLED`) and the URL preselection (`urlPreselection`). A change there goes under "Needs review" as "no page covers <AREA>", never into a work-order item: adding a page is a decision for the guide's owners. When a new namespace, page folder, or lib appears in a release and fits no row of section 2, treat it the same way, and name it.
+**Projects now has a page: `7.projects.md`.** Route project changes there and to related conversation/sharing instructions, rather than automatically treating them as a missing-page decision.
+
+URL preselection (`urlPreselection`) has no dedicated page in this map. Verify the current inventory before declaring any area undocumented. When a new namespace, route, page folder, or library has no mapped page, give it a coverage ID and a researched owner-decision package: proposed outline, verified workflows, availability/permissions, related-page impacts, sources, and screenshots. Do not silently discard it or create the page during planning. Missing implementation evidence belongs under Research unfinished, not only an optional content decision.
 
 ## 4. Screenshots
 
 - Images live next to the pages: `docs_v2/8.chat-user-guide/img/` for the top-level pages, `docs_v2/8.chat-user-guide/3.catalog/img/` for the Catalog pages. They are PNG files with short kebab-case names, such as `quickapp-advanced-settings.png`.
 - A page shows one screenshot per screen, dialog, or menu, not one per field. Its alt text says what the image shows, in the UI's words: `![The Advanced settings window](img/quickapp-advanced-settings.png)`.
 - A retaken screenshot keeps its file name, so the page needs no edit unless its alt text names something that changed.
-- `guide_inventory.py` lists every image with its line and alt text. A screenshot is stale when the screen it shows gained, lost, renamed, or moved something the image would show. A color or spacing change of the whole UI (a `@epam/ai-dial-ui-kit` bump) is noted once in "Changes in the releases", not as one item per image.
+- `guide_inventory.py` lists image paths and alt text, not what the pixels show. Read the actual image before proposing a retake/removal. Record the observed mismatch and relevant target state. If the image was not inspected, or only lacks optional data, request comparison under Needs review instead of declaring it stale. Whole-UI color/spacing drift is noted once, not as an automatic item for every image.
 
 ## 5. Inventory
 
