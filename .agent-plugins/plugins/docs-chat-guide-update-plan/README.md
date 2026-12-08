@@ -7,9 +7,11 @@ One research subagent per repository finds every change a chat user can see and 
 - **Manual updates**: numbered, tickable items, each with the UI path, the page, section, and line, and what to do. The items are: retake, add, or remove a screenshot, and replace, add, or remove text.
 - **Changes in the releases**: what changed for users, with links to the PRs, the release notes, and the source at the release tag.
 
-The run doesn't edit page text or images. Its one commit sets `last_verified` to the run's date on every page of the guide and adds the work order file. The PR body is short: a summary, the link to the work order, and the checks under Verification. Writers push their screenshots and edits to the same branch, tick the items in the work order file, and mark the PR ready for review. Merging it records that the guide matches the releases through that date, and keeps the ticked work order in `.research/`.
+The run does not edit guide text, images, sidebar entries, or `last_verified`. Its planning commit adds only the work order. The work order records the fixed research cutoff, exact targets, date gaps, and whether the research is writer-ready, needs more research, or needs an owner decision. Writers complete approved updates and verification on the same branch before advancing any page date; use the cutoff actually covered, not a later finishing date that would skip intervening releases.
 
-The PR is titled `[DIAL Loop]: Chat update proposal for releases from <START> to <DATE>`. It is a draft while it has manual updates, when the PR route can open drafts. When the route can't, the PR opens ready and its body starts with a line that says not to merge it before every box is ticked. A new run stops while an earlier plan PR is still open.
+The PR is titled `[DIAL Loop]: Chat update proposal for releases from <START> to <DATE>`. Manual updates, partial date coverage, and required research/decision blockers keep it a draft when supported, otherwise explicitly not ready to merge. A new run stops while an earlier plan PR is open.
+
+Coverage reconciles component diffs, component release notes, and the DIAL platform release notes/upgrade guide, including cross-component and optional features. Every relevant finding/question receives an evidence-backed disposition. Proposed actions need controlling implementation, conditions, complete affected workflow checks, and comparison with the actual existing image. Required unknowns remain explicit; major new areas get researched owner-decision packages. Structural checks validate these records but cannot prove semantic correctness, so a targeted source-based review remains mandatory.
 
 ## Skills and subagent
 
@@ -21,7 +23,7 @@ The PR is titled `[DIAL Loop]: Chat update proposal for releases from <START> to
 | `docs-chat-guide-update-plan:repo-research` | the researcher | clone, change list, what users see, proof, routing, the findings file |
 | `docs-chat-guide-update-plan:work-order` | Claude | from findings to items, item types and format, screenshot rules, the work order file, the PR body |
 | `docs-chat-guide-update-plan:checks` | Claude | `plan_checks.py` on the work order, the branch, and the PR body, the frontmatter linter, Verification |
-| `docs-chat-guide-update-plan:pr` | Claude | open-PR check, branch, `last_verified`, the work order file, commit, the PR and its draft state |
+| `docs-chat-guide-update-plan:pr` | Claude | open-PR check, work-order-only commit/PR, unchanged dates, writer completion handoff |
 | `docs-chat-guide-update-plan:release-researcher` (subagent) | Claude | researches one repository with read-only tools and writes its findings file |
 
 `plan` has `disable-model-invocation: true`: it pushes and opens a PR, so only you start it. The workflow skills have `user-invocable: false`. The subagent has no Agent or Edit tool and starts without `CLAUDE.md`: everything it needs is in its definition, its prompt, and `repo-research`.
@@ -34,7 +36,8 @@ The scripts use only the Python 3 standard library and `git`:
 | `guide-map/scripts/text_hits.py` | finds the guide lines that quote UI text the releases changed or removed, strong (bold, code, quote, alt, heading) or weak |
 | `releases/scripts/release_windows.py` | per repository and `last_verified` date: the baseline, the target, and the stable releases to review, with their notes; release candidates, drafts, and older-line backports ignored |
 | `repo-research/scripts/ui_changes.py` | per window: UI text, user-visible files, specs, routes and flags, `@epam/*` packages, the Quick Apps schema, tools, and stage names, each with the first release that ships it; the release-note items, one per PR |
-| `checks/scripts/plan_checks.py` | checks the work order's sections and items against the pages, its links and wording rules; that the branch changes only `last_verified` and adds the one work order file, all staged; and the PR body's sections, size, and link to the work order |
+| `checks/scripts/plan_checks.py` | checks structure/references, recorded implementation and image evidence, three-source coverage/readiness, a work-order-only planning diff, and the PR body; `--ready` checks completed items without rechecking obsolete edit locations |
+| `checks/scripts/test_plan_checks.py` | synthetic regression tests for release gaps, required dispositions, evidence records, image checks, completion, and unchanged planning dates; no network or real git commits |
 
 ## Install
 
@@ -64,7 +67,7 @@ As a command, from the root of the `ai-dial` checkout:
 /docs-chat-guide-update-plan:plan since 2026-10-01 review first
 ```
 
-As a system prompt: `.agent-plugins/sys-prompts/docs-chat-guide-update-plan.md` holds the same task. With it loaded, a plain message such as "Plan the chat guide updates" starts the run. Each researcher can take ten minutes or more. A `claude -p` run stops background work after 10 idle minutes by default, so raise that cap:
+As a system prompt: `.agent-plugins/sys-prompts/docs-chat-guide-update-plan.md` delegates to the plugin's plan instructions rather than duplicating them. With it loaded, a plain message such as "Plan the chat guide updates" starts the same corrected workflow. Each researcher can take ten minutes or more. A `claude -p` run stops background work after 10 idle minutes by default, so raise that cap:
 
 ```bash
 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 claude --plugin-dir ./.agent-plugins/plugins/docs-chat-guide-update-plan \
@@ -74,12 +77,12 @@ CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 claude --plugin-dir ./.agent-plugins/plug
 
 | Option | Effect |
 |---|---|
-| `since <YYYY-MM-DD>` | review the releases published from that day for every page, instead of from each page's `last_verified` |
-| `dry run` | research and write the work order to the run's work folder, then report; no edits, branch, push, or PR |
-| `review first` | stop after the summary and wait for a go-ahead before setting the dates and opening the PR |
+| `since <YYYY-MM-DD>` | select that start date, preserve original page baselines, and report excluded intervals as partial coverage |
+| `dry run` | research and write the work order to the run's work folder, then report; no checkout edits, branch, push, or PR |
+| `review first` | stop after the summary and wait for approval before adding the work order and opening the PR |
 
 What a run leaves:
 
-- **one PR** on a `docs/chat-guide-plan-<YYYY-MM-DD>` branch. Its one commit sets `last_verified` on every page of the guide and adds the work order as `.research/chat-user-guide-<YYYY-MM-DD>.md` (`-2`, `-3` when that file exists). It is a draft when the work order has manual updates and the PR route can open drafts. When the releases need no manual update, the PR is ready and only records the verification.
-- **no PR** when no repository has a stable release since the guide's dates, or when the run stops; the report says why.
+- **one planning PR** adding only `.research/chat-user-guide-<YYYY-MM-DD>.md` (`-2`, `-3` when that name exists). It stays gated while manual items, required questions, or date gaps remain. Page verification dates are unchanged by the planner.
+- **no PR** when neither the component changes nor the mandatory platform check identifies guide work, or when the run stops; the report says why.
 - **the run's work folder** (`mktemp -d`), with the clones, each researcher's `findings.md` and `ui_changes.json`, the text hits, the ledger, `work-order.md`, and `pr-body.md`.

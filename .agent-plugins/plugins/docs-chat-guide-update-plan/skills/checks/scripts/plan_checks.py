@@ -2,14 +2,19 @@
 
 Usage (from the root of the epam/ai-dial checkout):
   python3 -I plan_checks.py --work-order <FILE> [--title '<TITLE>'] [--body <WORK>/pr-body.md]
-      [--base <BASE> --date YYYY-MM-DD [--inventory <WORK>/guide.json]]
+      --windows <WORK>/windows.json [--base <BASE> --date YYYY-MM-DD]
+      [--inventory <WORK>/guide.json] [--ready]
+
+--ready checks completion of the work order, not the planning branch. It requires all manual
+items checked and no required research/decision blockers or date gaps. Original Where/Replace
+locations are not checked in this mode because approved edits move or replace them.
 
 --work-order is <WORK>/work-order.md at step 7, and the copy in the branch,
 .research/chat-user-guide-<DATE>.md (or -2, -3), at step 9.
 
 Work order checks (always):
-  sections   the headings Summary, Manual updates, Changes in the releases, Reviewed, no guide
-             impact, and Needs review, in this order
+  sections   Summary, Manual updates, Changes in the releases, Reviewed, no guide impact,
+             Needs review, and Coverage and readiness, in this order
   items      numbered 1..N without gaps, each "- [ ] **<N>. <Type>.** <UI path>" with a known type,
              and "What changed" plus the fields its type needs (work-order skill, sections 2 and 4):
                Where:     `<page>`, section "<heading>", line <N>: the page exists, the line is in
@@ -23,12 +28,14 @@ Work order checks (always):
   links      every github.com/epam/<repo>/blob/ or /tree/ link is pinned to an X.Y.Z tag
   rules      no AI attribution, no label commands; with --title, the title starts with
              "[DIAL Loop]: Chat update proposal" and has no attribution either
-Branch checks (with --base and --date), for the commit step:
-  diff       what is staged, against <BASE>: only `last_verified: <DATE>` lines changed, only in the
-             guide's pages, on every page of --inventory; one added file, the work order, at
-             .research/chat-user-guide-<DATE>.md (or -2, -3) and the same path as --work-order;
-             nothing else; nothing in those paths changed but not staged; nothing untracked under
-             docs_v2/.
+  coverage   a JSON record under Coverage and readiness: three source groups, a disposition for
+             every expected finding, date gaps matching --windows, and explicit research readiness
+  evidence   each manual item has Conditions, Workflow check, Current guide, and tagged implementation
+             evidence; screenshot retakes/removals also have a specific Image check
+Branch checks (with --base and --date), for the planning commit:
+  diff       only one added work order at .research/chat-user-guide-<DATE>.md (or -2, -3), the same
+             path as --work-order; no guide edits, including last_verified; nothing in those paths
+             changed but not staged; nothing untracked under docs_v2/.
 PR body checks (with --body):
   body       the headings Summary and Verification, in this order; at most 65,536 characters,
              GitHub's limit for a PR body; it names the work order's path when that path is under
@@ -48,7 +55,7 @@ import sys
 
 ROOT = 'docs_v2/8.chat-user-guide'
 SECTIONS = ['Summary', 'Manual updates', 'Changes in the releases', 'Reviewed, no guide impact',
-            'Needs review']
+            'Needs review', 'Coverage and readiness']
 BODY_SECTIONS = ['Summary', 'Verification']
 TITLE_PREFIX = '[DIAL Loop]: Chat update proposal'
 BODY_LIMIT = 65536
@@ -62,6 +69,10 @@ TYPES = {
 }
 REPOS = r'ai-dial-chat|ai-dial-quickapps-backend|ai-dial-quickapps-frontend'
 ITEM = re.compile(r'^- \[[ xX]\] \*\*(\d+)\. ([^.*]+)\.\*\* (.+)$')
+IMPLEMENTATION_LINK = re.compile(r'https://github\.com/epam/[^/\s]+/blob/\d+\.\d+\.\d+/[^\s)]+#L\d+')
+SOURCE_GROUPS = {'component-diffs', 'component-release-notes', 'platform-release-notes'}
+DISPOSITIONS = {'update', 'already-covered', 'no-guide-impact', 'decision-required', 'unverified'}
+READINESS = {'writer-ready', 'needs-research', 'needs-decision'}
 FIELD = re.compile(r'^\s+- \*\*([A-Za-z ]+):\*\* ?(.*)$')
 WHERE = re.compile(r'^`([^`]+)`, section "([^"]+)", line (\d+)\b')
 REPLACE = re.compile(r'^`(.+?)` → `(.*?)`$')
@@ -108,7 +119,7 @@ def page_path(p):
     return p if p.startswith('docs_v2/') else os.path.normpath(os.path.join(ROOT, p))
 
 
-def check_items(text, errors):
+def parse_items(text):
     items, cur = [], None
     in_manual = False
     for line in text.split('\n'):
@@ -120,12 +131,18 @@ def check_items(text, errors):
             continue
         m = ITEM.match(line)
         if m:
-            cur = {'n': int(m.group(1)), 'type': m.group(2).strip(), 'path': m.group(3), 'fields': {}}
+            cur = {'n': int(m.group(1)), 'type': m.group(2).strip(), 'path': m.group(3),
+                   'checked': bool(re.match(r'^- \[[xX]\]', line)), 'fields': {}}
             items.append(cur)
             continue
         f = FIELD.match(line)
         if f and cur is not None:
             cur['fields'][f.group(1).strip()] = f.group(2).strip()
+    return items
+
+
+def check_items(text, errors, check_targets=True):
+    items = parse_items(text)
     nums = [i['n'] for i in items]
     if nums != list(range(1, len(items) + 1)):
         errors.append(f'items are numbered {nums}, expected 1..{len(items)}')
@@ -145,7 +162,7 @@ def check_items(text, errors):
         lines = None
         if 'Where' in it['fields'] and not where:
             errors.append(f"{tag}: Where must read `<page>`, section \"<heading>\", line <N>")
-        if where:
+        if where and check_targets:
             page, heading, line_no = page_path(where.group(1)), where.group(2), int(where.group(3))
             if not os.path.isfile(page):
                 errors.append(f'{tag}: {page} does not exist')
@@ -165,9 +182,9 @@ def check_items(text, errors):
                     errors.append(f'{tag}: {key} must start with the path in backticks')
                     continue
                 img = page_path(m.group(1))
-                if must_exist and not os.path.isfile(img):
+                if check_targets and must_exist and not os.path.isfile(img):
                     errors.append(f'{tag}: image {img} does not exist')
-                if not must_exist and (os.path.exists(img) or not os.path.isdir(os.path.dirname(img))):
+                if check_targets and not must_exist and (os.path.exists(img) or not os.path.isdir(os.path.dirname(img))):
                     errors.append(f'{tag}: new image {img} exists already, or its folder does not')
         if 'Replace' in it['fields']:
             m = REPLACE.match(it['fields']['Replace'])
@@ -191,6 +208,118 @@ def check_items(text, errors):
     return len(items)
 
 
+def check_evidence(text, errors):
+    """Check recorded evidence, not the truth of prose; semantic review is separate."""
+    for item in parse_items(text):
+        tag, fields = f'item {item["n"]}', item['fields']
+        for field in ('Conditions', 'Workflow check', 'Current guide'):
+            if not fields.get(field, '').strip():
+                errors.append(f'{tag}: missing or empty {field}')
+        implementation = [m.group(0) for m in IMPLEMENTATION_LINK.finditer(fields.get('Source', ''))]
+        if not any('/openspec/' not in ref and '/i18n/locales/' not in ref and
+                   not ref.split('#', 1)[0].endswith('.md') for ref in implementation):
+            errors.append(f'{tag}: Source needs tagged implementation with a line anchor, not only a spec or translation')
+        if item['type'] in ('Retake a screenshot', 'Remove a screenshot'):
+            observed = fields.get('Image check', '')
+            if not observed.startswith('mismatch: ') or not observed[len('mismatch: '):].strip():
+                errors.append(f'{tag}: Image check needs "mismatch: <observed difference>"; '
+                              'uninspected or already-matching images go to Needs review or no guide impact')
+
+
+def check_coverage(text, windows, errors, ready=False):
+    """Require three-source reconciliation and honest date/readiness status."""
+    section = re.search(r'^## Coverage and readiness\s*\n(.*?)(?=^## |\Z)', text, re.M | re.S)
+    block = re.search(r'^```json\s*\n(.*?)\n```', section.group(1), re.M | re.S) if section else None
+    if not block:
+        errors.append('Coverage and readiness needs its JSON record')
+        return
+    try:
+        record = json.loads(block.group(1))
+    except json.JSONDecodeError as e:
+        errors.append(f'invalid coverage JSON: {e}')
+        return
+    if not isinstance(record, dict):
+        errors.append('coverage record must be an object')
+        return
+    if not isinstance(windows, dict) or not all(k in windows for k in ('today', 'coverage_status', 'coverage_gaps')):
+        errors.append('--windows must be generated by the coverage-aware release_windows.py')
+        return
+    if record.get('research_cutoff') != windows['today']:
+        errors.append('research_cutoff does not match --windows today')
+    if record.get('coverage') != windows['coverage_status'] or record.get('gaps') != windows['coverage_gaps']:
+        errors.append('coverage and gaps must match --windows; rerun the full baseline review to close gaps')
+    sources = record.get('sources')
+    if not isinstance(sources, dict) or set(sources) != SOURCE_GROUPS:
+        errors.append('sources must include component-diffs, component-release-notes, and platform-release-notes')
+    else:
+        for group, refs in sources.items():
+            if not isinstance(refs, list) or not refs or any(not isinstance(r, str) or not r.strip() for r in refs):
+                errors.append(f'{group}: name the material actually reviewed, including no-change comparisons')
+    expected, entries = record.get('expected_ids'), record.get('entries')
+    if not isinstance(expected, list) or any(not isinstance(i, str) or not i.strip() for i in expected):
+        errors.append('expected_ids must list the findings and platform-note IDs inventoried before reconciliation')
+        expected = []
+    if len(expected) != len(set(expected)):
+        errors.append('expected_ids contains duplicate IDs')
+    if not isinstance(entries, list) or any(not isinstance(e, dict) for e in entries):
+        errors.append('entries must be a list of disposition records')
+        entries = []
+    ids = [e.get('id') for e in entries]
+    if any(not isinstance(i, str) or not i.strip() for i in ids):
+        errors.append('each coverage entry needs a nonempty string id')
+    valid_ids = [i for i in ids if isinstance(i, str)]
+    if len(valid_ids) != len(set(valid_ids)) or set(valid_ids) != set(expected):
+        errors.append('each expected finding needs exactly one disposition; IDs are missing, extra, or duplicated')
+    manual = {i['n'] for i in parse_items(text)}
+    linked, research_blockers, decision_blockers = set(), [], []
+    for entry in entries:
+        label, disposition = entry.get('id'), entry.get('disposition')
+        if not isinstance(disposition, str) or disposition not in DISPOSITIONS:
+            errors.append(f'{label}: unknown or missing disposition')
+        for field in ('summary', 'reason'):
+            if not isinstance(entry.get(field), str) or not entry[field].strip():
+                errors.append(f'{label}: needs {field}')
+        evidence, groups = entry.get('evidence'), entry.get('sources')
+        if not isinstance(evidence, list) or not evidence or any(not isinstance(r, str) or not r.strip() for r in evidence):
+            errors.append(f'{label}: needs evidence references')
+        if not isinstance(groups, list) or not groups or any(not isinstance(g, str) or g not in SOURCE_GROUPS for g in groups):
+            errors.append(f'{label}: needs source groups from the three-source checklist')
+        if not isinstance(entry.get('required'), bool):
+            errors.append(f'{label}: required must be true or false')
+        item_ids = entry.get('items', [])
+        if not isinstance(item_ids, list) or any(type(n) is not int or n not in manual for n in item_ids):
+            errors.append(f'{label}: items must refer to existing manual item numbers')
+            item_ids = []
+        if disposition == 'update':
+            if not item_ids:
+                errors.append(f'{label}: update needs at least one manual item')
+            linked.update(item_ids)
+        elif item_ids:
+            errors.append(f'{label}: only update dispositions link manual items')
+        if disposition in ('unverified', 'decision-required'):
+            if not isinstance(entry.get('follow_up'), str) or not entry['follow_up'].strip():
+                errors.append(f'{label}: state what evidence or owner decision will settle it')
+            if entry.get('required') is not False:
+                (research_blockers if disposition == 'unverified' else decision_blockers).append(label)
+    if linked != manual:
+        errors.append('every manual item must link back to an update disposition')
+    readiness = record.get('readiness')
+    if not isinstance(readiness, str) or readiness not in READINESS:
+        errors.append('readiness must be writer-ready, needs-research, or needs-decision')
+    if research_blockers and readiness != 'needs-research':
+        errors.append('required unverified findings must mark readiness needs-research')
+    elif decision_blockers and readiness == 'writer-ready':
+        errors.append('required owner decisions prevent writer-ready status')
+    if windows['coverage_gaps'] and readiness == 'writer-ready':
+        errors.append('date coverage gaps prevent writer-ready status')
+    if ready:
+        if record.get('coverage') != 'complete' or readiness != 'writer-ready':
+            errors.append('not ready: complete coverage and writer-ready research are required')
+        unchecked = [str(i['n']) for i in parse_items(text) if not i['checked']]
+        if unchecked:
+            errors.append('not ready: manual items still unchecked: ' + ', '.join(unchecked))
+
+
 def check_diff(base, day, inventory, work_order, errors):
     """(pages changed, work order files added); every problem goes to errors."""
     def git(*args):
@@ -206,13 +335,13 @@ def check_diff(base, day, inventory, work_order, errors):
             status[path] = code[:1]
     pages = [p for p in status if p.startswith(ROOT + '/') and p.endswith('.md')]
     research = [p for p in status if p.startswith('.research/')]
-    outside = [p for p in status if p not in pages and p not in research]
+    outside = [p for p in status if p not in research]
     if outside:
-        errors.append('changed outside the guide pages and the work order: ' + ', '.join(outside))
+        errors.append('planning changes must add only the work order; guide dates stay unchanged: ' + ', '.join(outside))
 
     if not research:
         errors.append(f'no work order under .research/ is staged; expected {rel(work_order)} '
-                      f'(git add -- docs_v2/8.chat-user-guide/ <RESEARCH>)')
+                      f'(git add -- <RESEARCH>)')
     elif len(research) > 1:
         errors.append('more than one file under .research/ changed: ' + ', '.join(research))
     for p in research:
@@ -224,15 +353,8 @@ def check_diff(base, day, inventory, work_order, errors):
         if p != rel(work_order):
             errors.append(f'{p}: is not the --work-order file ({rel(work_order)})')
 
-    for p in pages:
-        if status[p] != 'M':
-            errors.append(f'{p}: expected a changed page, found git status {status[p]}')
-            continue
-        diff = git('diff', '--cached', '-U0', base, '--', p)
-        body = [ln for ln in diff.split('\n') if ln[:1] in ('+', '-') and not ln.startswith(('+++', '---'))]
-        if body != [b for b in body if re.match(r'^[-+]last_verified: ', b)] or \
-                f'+last_verified: {day}' not in body:
-            errors.append(f'{p}: the diff changes more than `last_verified: {day}`')
+    # No page edit is permitted in the planning commit, including a date-only edit.
+    # Checking the whole staged diff against base also catches already-committed edits.
 
     unstaged = [p for p in git('diff', '--name-only', '--', ROOT, *research).split('\n') if p]
     if unstaged:
@@ -240,11 +362,6 @@ def check_diff(base, day, inventory, work_order, errors):
     untracked = [p for p in git('ls-files', '--others', '--exclude-standard', '--', 'docs_v2').split('\n') if p]
     if untracked:
         errors.append('untracked under docs_v2/: ' + ', '.join(untracked))
-    if inventory:
-        for p in json.load(open(inventory, encoding='utf-8'))['pages']:
-            text = open(p['file'], encoding='utf-8').read()
-            if not re.search(rf'^last_verified: {re.escape(day)}\s*$', text, re.M):
-                errors.append(f"{p['file']}: last_verified is not {day}")
     return len(pages), len(research)
 
 
@@ -269,8 +386,13 @@ def main():
     ap.add_argument('--base')
     ap.add_argument('--date')
     ap.add_argument('--inventory')
+    ap.add_argument('--windows', required=True)
+    ap.add_argument('--ready', action='store_true')
     a = ap.parse_args()
-    for flag, path in (('--work-order', a.work_order), ('--body', a.body), ('--inventory', a.inventory)):
+    if a.ready and a.base:
+        ap.error('--ready checks the completed work order; do not combine it with the planning --base check')
+    for flag, path in (('--work-order', a.work_order), ('--body', a.body), ('--inventory', a.inventory),
+                       ('--windows', a.windows)):
         if path and not os.path.isfile(path):
             print(f'FAIL files\n     {flag} {path} does not exist')
             sys.exit(1)
@@ -290,8 +412,19 @@ def main():
     found = headings(text)
     report('sections', [] if found == SECTIONS else [f'found {found}, expected {SECTIONS}'])
     errs = []
-    n = check_items(text, errs)
+    n = check_items(text, errs, check_targets=not a.ready)
     report('items', errs, f' ({n})')
+    errs = []
+    check_evidence(text, errs)
+    report('evidence', errs)
+    errs = []
+    try:
+        windows = json.load(open(a.windows, encoding='utf-8'))
+    except json.JSONDecodeError as e:
+        windows = None
+        errs.append(f'invalid windows JSON: {e}')
+    check_coverage(text, windows, errs, ready=a.ready)
+    report('coverage', errs)
     bad = sorted({m.group(0) for m in PINNED.finditer(text) if not re.fullmatch(r'\d+\.\d+\.\d+', m.group(2))})
     report('links', [f'not pinned to an X.Y.Z tag: {b}' for b in bad])
     errs = [f'work order: {m.group(0)!r}' for m in ATTRIBUTION.finditer(text)]
@@ -307,7 +440,7 @@ def main():
             sys.exit(1)
         errs = []
         pages, added = check_diff(a.base, a.date, a.inventory, a.work_order, errs)
-        report('diff', errs, f' ({pages} pages, only last_verified: {a.date}; {added} work order added)')
+        report('diff', errs, f' ({pages} guide pages changed; {added} work order added)')
     if a.body:
         body = open(a.body, encoding='utf-8').read()
         errs = []

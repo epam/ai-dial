@@ -2403,6 +2403,11 @@ const allSections = [
           "type": "doc",
           "id": "chat-user-guide/usage-and-settings",
           "label": "Usage and settings"
+        },
+        {
+          "type": "doc",
+          "id": "chat-user-guide/projects",
+          "label": "Projects"
         }
       ]
     },

@@ -54,12 +54,17 @@ A change counts when a DIAL Chat user would see it or do something differently: 
 
 For each change that counts:
 
-- **Prove it at the target tag**: the file and line that render it or hold its text (`git show <TARGET>:<PATH> | grep -n '<TEXT>'`). Find the PR from the notes, or from the commit subjects: `git log --format='%h %s' <FROM>..<TARGET> -- <PATH>` (subjects end in `(#<PR>)`).
+- **Prove behavior at the target tag**: read the implementation that controls the feature, not only a label or spec. Follow relevant host props, child components, mappings, validation/error paths, and runtime configuration. When an embedded package supplies the UI, inspect the version that this host actually pins, not whichever package is latest. Find the PR from notes or commit subjects and cite the controlling file/lines. If a dependency cannot be verified, record Not settled with the exact source/state needed.
+- **Check affected workflows end-to-end.** Distinguish create, owned edit, shared edit, configured visibility, optional data, and existing/unsupported resource states. Check actual fallback/default rules per setting. Explain the consequence and the action a user must take; a label inventory alone is not a usable procedure.
+- **Inspect existing screenshots before asserting drift.** Read the image itself. Record the observed mismatch; optional missing fields are not automatically a defect. If inspection or target-state confirmation is unavailable, propose a comparison under Needs review, not a definite retake. Alt text must match the actual image. Do not capture or edit images during research.
+- **Preserve useful guidance.** A removed UI switch does not prove its underlying behavior was removed. Retain or replace safety explanations and accurate related instructions; verify surprising removals a second way.
 - **Name the release**: `first` and `date` from the script, or the first release whose notes list it.
 - **State the condition**: always, behind a toggle (`ENABLED_UI_FEATURES` value, feature flag, environment variable, with its default), or a preview (`[Preview]` in the notes, `x-preview` in the backend schema).
 - **Write the UI path** the user clicks, joined by `→`, in the target's own words (`docs-chat-guide-update-plan:guide-map`, section 1).
 - **Map it to the guide**: the routing in `guide-map` section 2 gives the candidate pages. Read the candidate section in the checkout, read only, and find what the page says and shows now: the line, the bold label, the image and its alt text (`<WORK>/guide.json`). The guide is sometimes ahead of the stable release; when the page already matches the target, the proposed item is "none".
-- **Check the page's window**: a change matters for a page only in the window of that page's `last_verified` date. A change shipped before a page's date is already covered there.
+- **Check the page's window**: distinguish newly shipped changes from pre-existing guide errors. A change before a page's date is not a new release finding for that window, but the date alone does not establish that the guide is correct. Record observed older mismatches and any `since` gap explicitly; do not claim they were already covered.
+
+For major new areas, provide enough verified detail for an owner decision: outline, full user workflows, permissions/availability, related-page impacts, sources, and screenshot requirements. Keep research that cannot be completed under Not settled, with required/optional status and a specific follow-up. Do not convert missing behavior research into an optional placement question.
 
 ## 4. Repository notes
 
@@ -101,8 +106,10 @@ Script: ui_changes.py exit <CODE>
 - Condition: always | only when <TOGGLE> (default <VALUE>) | preview
 - Evidence: [<REPO>#<PR>](https://github.com/<REPO>/pull/<PR>), [`<FILE>#L<A>-L<B>`](https://github.com/<REPO>/blob/<TARGET>/<FILE>#L<A>-L<B>), [<TAG> notes](https://github.com/<REPO>/releases/tag/<TAG>)
 - Strings: `<KEY>`: "<OLD>" → "<NEW>"
-- Guide: `<PAGE>`, section "<HEADING>", line <N>: says "<TEXT>"; image `<IMAGE>` (alt "<ALT>")
-- Proposed item: Replace text | Remove text | Add text | Retake a screenshot | Add a screenshot | Remove a screenshot | none (<why>) | Needs review (<why>)
+- Guide: `<PAGE>`, section "<HEADING>", line <N>: says "<TEXT>"; image `<IMAGE>` (alt "<ALT>"); actual mismatch or already-matching result
+- Workflow check: <controlling host/consumer/runtime and relevant create/edit/permission/data/configuration states; user consequence>
+- Image check: <observed mismatch, already matches, or uninspected; omit only when no image is relevant>
+- Proposed item: Replace text | Remove text | Add text | Retake a screenshot | Add a screenshot | Remove a screenshot | none (<why>) | Needs review (<research unfinished / owner decision / optional improvement; required or optional; recommendation and follow-up>)
 
 ## Reviewed, not user-visible
 
@@ -110,11 +117,11 @@ Script: ui_changes.py exit <CODE>
 
 ## Not settled
 
-- <What>: <why it couldn't be proven, and what would settle it>
+- <What>: required/optional, what is proven, what remains unknown, and the specific evidence or UI state that would settle it
 ````
 
 - One finding per change a user sees. A change that touches two pages is one finding with two Guide lines.
-- Leave out a line that doesn't apply, such as Strings for a moved button. Never leave out Evidence, Shipped in, or Guide.
+- Leave out a line that doesn't apply, such as Strings for a moved button. Never leave out Evidence, Shipped in, Guide, Condition, or Workflow check.
 - "Guide: no page" goes with "Proposed item: Needs review (no page covers <AREA>)".
 
 ## 6. Your answer
