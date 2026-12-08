@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Digest of the platform release documents that the PRs of a guide sync window added or changed.
+"""Digest of the platform release documents that a global docs sync window added or changed.
 
 Usage (from the root of the epam/ai-dial checkout):
   python3 -I release_digest.py --work <WORK> [--release N ...]
 
 Reads <WORK>/window.json (from window.py). Without --release it takes every docs/releases/<N>/
-folder with a file that a reviewed PR added or changed. For each release it reads, at the base:
+folder with a file that the window's range (FROM..TO) added or changed, and names the commits and
+PRs that changed it. For each release it reads, at the base:
   <N>-release-notes.md  the summary, every Major Enhancement (title, Preview flag, first
                         sentences, bold phrases), and every Additional Notes item per component;
   upgrade-to-<N>.md     the Versions list, compared with the previous release's list, and each
@@ -13,8 +14,9 @@ folder with a file that a reviewed PR added or changed. For each release it read
                         and deprecated settings, behavioral changes, migrations, API changes),
                         their items, callouts, and backticked identifiers;
   any other file        its title and H2 headings.
-Every feature phrase and identifier is searched in the source pages (docs_v2 outside the four
-target sections) and in the target pages, so you see what the docs already cover.
+Every feature phrase and identifier is searched in the source pages (docs_v2 outside the targets)
+and in the target pages (1.overview.md and the four guide sections), so you see what the docs
+already cover.
 Writes <WORK>/releases.json and <WORK>/releases.md.
 """
 import argparse
@@ -61,7 +63,7 @@ class Corpus:
         self.src, self.tgt = {}, {}
         for p, t in tree.items():
             sec = re.sub(r'^\d+\.', '', p.split('/')[1])
-            (self.tgt if sec in TARGET_NAMES else self.src)[p] = t
+            (self.tgt if sec in TARGET_NAMES or sec == 'overview.md' else self.src)[p] = t
 
     @staticmethod
     def _find(texts, needle, exact):
@@ -213,14 +215,18 @@ def main():
     a = ap.parse_args()
     w = json.load(open(os.path.join(a.work, 'window.json'), encoding='utf-8'))
     end = w['base']['commit']
-    units = [r for r in w['prs'] if r['role'] == 'review']
+    frm, to = w['range']['from'], w['range']['to']
+    cmap = w.get('commits', {})
 
     def changed_in(path):
-        """Files under path that a reviewed PR changed, with the PR numbers."""
+        """Files under path that the range added or changed, with the PRs (or commits) that did."""
         out = {}
-        for u in units:
-            for f in git('diff', '--name-only', u['range']['from'], u['range']['to'], '--', path).stdout.split():
-                out.setdefault(f, set()).add(u['number'])
+        for f in git('diff', '--name-only', '--diff-filter=AMR', frm, to, '--', path).stdout.split():
+            refs = set()
+            for sha in git('log', '--format=%H', '--no-merges', '--full-history', f'{frm}..{to}', '--', f).stdout.split():
+                c = cmap.get(sha, {})
+                refs |= {f'#{n}' for n in c.get('prs', [])} or {sha[:10]}
+            out[f] = refs
         return out
 
     rels = a.release
@@ -229,16 +235,16 @@ def main():
     all_rels = sorted({n.split('/')[2] for n in git('ls-tree', '-r', '--name-only', end, '--', 'docs/releases').stdout.split()
                        if n.count('/') >= 3}, key=vkey)
     corpus = Corpus(read_tree(end))
-    out, md = [], [f'# Release documents changed by the PRs merged into development {w["start"]} through {w["end"]}', '']
+    out, md = [], [f'# Release documents changed on development {w["start"]} through {w["end"]}', '']
     if not rels:
-        md.append('No reviewed PR changed a release document.')
+        md.append('No commit in the window changed a release document.')
     for n in rels:
         files = sorted(f for f in git('ls-tree', '--name-only', end, f'docs/releases/{n}/').stdout.split() if f.endswith('.md'))
         by_file = changed_in(f'docs/releases/{n}')
         changed = set(by_file)
-        prs = sorted({str(x) for v in by_file.values() for x in v}, key=int)
+        prs = sorted({x for v in by_file.values() for x in v}, key=lambda r: (not r.startswith('#'), r))
         rel = {'release': n, 'files': files, 'changed': sorted(changed), 'prs': prs}
-        md += [f'## {n}', '', f'Files: {", ".join(os.path.basename(f) + (" (changed)" if f in changed else "") for f in files)}; PRs: {", ".join("#" + p for p in prs) or "—"}', '']
+        md += [f'## {n}', '', f'Files: {", ".join(os.path.basename(f) + (" (changed)" if f in changed else "") for f in files)}; by: {", ".join(prs) or "—"}', '']
         notes_f = next((f for f in files if f.endswith(f'{n}-release-notes.md')), None)
         if notes_f:
             notes = parse_notes(show(end, notes_f) or '')

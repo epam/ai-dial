@@ -1,11 +1,11 @@
 ---
 name: style
-description: Use when writing or changing text in Understand DIAL, Connecting to DIAL, Building with DIAL, or Operating DIAL in the epam/ai-dial docs - a sentence, a bullet, a step, a table cell, an admonition, a code example, a link, a diagram, or a Further reading entry - so that the edit matches the page's voice, form, and density and the page stays as readable as it was.
+description: Use when writing or changing text in the Overview (docs_v2/1.overview.md), Understand DIAL, Connecting to DIAL, Building with DIAL, or Operating DIAL in the epam/ai-dial docs, or a suggested change for Security and governance - a sentence, a bullet, a step, a table cell, a directory entry, an admonition, a code example, a link, a diagram, or a Further reading entry - so that the edit matches the page's voice, form, and density and the page stays as readable as it was.
 ---
 
-# Guide style
+# Style for the target pages
 
-An edit in a guide must be invisible as an edit. Read the whole section first, then write the new text so that it could have been there from the start: same voice, same sentence length, same list form, same link style, same punctuation. When this skill and the page disagree, the page wins, except for the hard rules marked **Never**.
+An edit in a target page must be invisible as an edit. Read the whole section first, then write the new text so that it could have been there from the start: same voice, same sentence length, same list form, same link style, same punctuation. When this skill and the page disagree, the page wins, except for the hard rules marked **Never**. A suggested change for Security and governance follows the same rules.
 
 ## Voice by page type
 
@@ -16,6 +16,8 @@ An edit in a guide must be invisible as an edit. Read the whole section first, t
 | `explanation` | third person, present tense; explains why and what to decide; names its reader | "This page explains those mechanisms and the access boundaries that come with them. It is for architects who have read [What is DIAL](…)." |
 | `reference` (glossary, DIAL stack, SDK reference) | declarative, one fact per sentence | "The optional service that runs chat completions … on recurring or one-time schedules." |
 | `landing` | what the section covers, then the list of its pages | "This section explains what DIAL provides, one capability per page." |
+
+The Overview is a `landing` with its own forms: a directory entry is `- [Folder](./…/0.index.md) — short phrase` with lowercase after the dash; a service group is one sentence that names its services as links, joined with commas and "and"; a "Choose your path" row is a reader goal, a start link, and continue links.
 
 - Sentences of 15–20 words, 30 at most; paragraphs of 2–4 sentences.
 - State current behavior: "Core keeps each user's toolset credentials", never "Core now keeps" or "Since 0.50, Core keeps".
@@ -39,7 +41,7 @@ An edit in a guide must be invisible as an edit. Read the whole section first, t
 - Em dashes are spaced (" — ") in every guide section, as in the Further reading format; tight dashes ("—") appear on only a few Building pages. Match the page.
 - Oxford comma; ISO dates (`2026-11-25`); numerals in technical contexts.
 - Product and service names as the Services landing writes them: DIAL Core, DIAL Chat, DIAL Admin, DIAL MCP Gateway. Some pages use positioning names such as DIAL Gateway; keep them where they are and don't add new ones.
-- Terminology follows the glossary (`2.understand-dial/2.foundations/2.glossary.md`): Unified API, Toolset (one word), Application, Adapter, Interceptor, Quick App, Code App, Custom App. Assistant and Addon are deprecated.
+- Terminology follows the glossary (`2.understand-dial/2.foundations/2.glossary.md`): Toolset (one word), Application, Adapter, Interceptor, Quick App, Code App, Custom App. Assistant and Addon are deprecated. New text says "DIAL API"; the glossary and older pages still say "Unified API" in places, and text the change doesn't touch keeps its wording.
 - Environment variables, settings, values, paths, endpoints, and file names in backticks; HTTP methods in capitals.
 
 ## Admonitions
@@ -48,6 +50,7 @@ A new admonition takes the form its page already uses. On a page with none, take
 
 | Section | Default form |
 |---|---|
+| Overview | `:::tip <title>` blocks; add none |
 | Understand DIAL | `:::note` / `:::warning` blocks |
 | Connecting to DIAL | a bold label and a blockquote |
 | Building with DIAL | mixed: the folder decides |
