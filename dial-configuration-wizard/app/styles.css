@@ -1,0 +1,1228 @@
+/*
+ * The DIAL Configuration Wizard, on the docs page src/pages/configuration-wizard.js.
+ *
+ * Its blocks follow DIAL Chat, as the Chat User Guide shows it: white containers with round
+ * corners on a tinted page, as in the file manager; components as rows of one list, with a tile
+ * of two letters, a title and chips, and providers as cards of one size, as in the catalog; bold
+ * labels over bordered fields and round buttons, as in the conversation settings.
+ *
+ * Buttons, badges and alerts are Infima's own classes (button--primary, badge--success,
+ * alert--danger, ...). Every color comes from an Infima variable, so light and dark mode follow
+ * the site's theme toggle; only the shadows and the violet of the web interfaces are fixed. Every
+ * rule is scoped to .dial-wizard, or to .dial-wizard-page, the page's own wrapper, so nothing
+ * here reaches the docs pages.
+ */
+
+/* The page behind the cards, a little tinted. */
+.dial-wizard-page {
+  background: color-mix(in srgb, var(--ifm-color-primary) 5%, var(--ifm-color-emphasis-100));
+}
+
+.dial-wizard {
+  --wz-muted: var(--ifm-color-emphasis-600);
+  --wz-surface: var(--ifm-background-surface-color);
+  --wz-subtle: var(--ifm-color-emphasis-100);
+  /* Borders of cards and dividers; fields get the stronger one. */
+  --wz-line: var(--ifm-color-emphasis-200);
+  --wz-border: var(--ifm-color-emphasis-300);
+  --wz-accent: var(--ifm-color-primary);
+  --wz-on-accent: var(--ifm-font-color-base-inverse);
+  --wz-accent-weak: color-mix(in srgb, var(--ifm-color-primary) 12%, var(--wz-surface));
+  --wz-accent-tint: color-mix(in srgb, var(--ifm-color-primary) 6%, var(--wz-surface));
+  --wz-accent-border: color-mix(in srgb, var(--ifm-color-primary) 55%, var(--wz-surface));
+  /* "Added for ...": what a chosen component brings with it. */
+  --wz-added: var(--ifm-color-success);
+  --wz-added-tint: color-mix(in srgb, var(--ifm-color-success) 7%, var(--wz-surface));
+  --wz-added-border: color-mix(in srgb, var(--ifm-color-success) 55%, var(--wz-surface));
+  --wz-radius: 16px;
+  --wz-radius-card: 12px;
+  --wz-radius-small: 8px;
+  --wz-shadow: 0 1px 2px rgb(16 24 40 / 4%), 0 1px 3px rgb(16 24 40 / 6%);
+  --wz-shadow-raised: 0 4px 14px rgb(16 24 40 / 9%);
+  --wz-mono: var(--ifm-font-family-monospace);
+
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 2rem var(--ifm-spacing-horizontal) 3rem;
+  color: var(--ifm-font-color-base);
+}
+
+/* Infima spaces headings, paragraphs and lists for articles; the wizard lays them out itself. */
+.dial-wizard h1,
+.dial-wizard h2,
+.dial-wizard h3 {
+  margin: 0;
+  line-height: 1.25;
+}
+.dial-wizard h2 {
+  font-size: 1.25rem;
+  font-weight: var(--ifm-font-weight-semibold);
+}
+/* Small capitals over a group, like "Chats and tasks" in Chat or a column of the file manager. */
+.dial-wizard h3 {
+  font-size: 0.75rem;
+  font-weight: var(--ifm-font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--wz-muted);
+}
+.dial-wizard p {
+  margin: 0;
+}
+.dial-wizard ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dial-wizard .muted {
+  color: var(--wz-muted);
+}
+.dial-wizard .help {
+  font-size: 0.875rem;
+  color: var(--wz-muted);
+}
+.dial-wizard :focus-visible {
+  outline: 2px solid var(--wz-accent);
+  outline-offset: 2px;
+}
+.dial-wizard .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Header ------------------------------------------------------------------------------------ */
+
+.dial-wizard .wizard-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+}
+.dial-wizard .wizard-header h1 {
+  font-size: var(--ifm-h1-font-size);
+  margin-bottom: 0.5rem;
+}
+.dial-wizard .wizard-header p {
+  font-size: 1.125rem;
+  color: var(--wz-muted);
+}
+.dial-wizard .wizard-header-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* Layout ------------------------------------------------------------------------------------ */
+
+.dial-wizard .wizard-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 1.5rem;
+  align-items: start;
+}
+.dial-wizard .wizard-content {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+/* The summary stays in view, and scrolls on its own when it is taller than the window. The
+   padding leaves room for the card's shadow. */
+.dial-wizard .wizard-sidebar {
+  position: sticky;
+  top: calc(var(--ifm-navbar-height) + 1rem);
+  max-height: calc(100vh - var(--ifm-navbar-height) - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -4px;
+  padding: 0 4px 4px;
+}
+.dial-wizard .wizard-sidebar-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+/* A section of the page: a white container, as in the file manager. */
+.dial-wizard .panel {
+  background: var(--wz-surface);
+  border: 1px solid var(--wz-line);
+  border-radius: var(--wz-radius);
+  padding: 1.5rem;
+  box-shadow: var(--wz-shadow);
+  min-width: 0;
+}
+.dial-wizard .panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+.dial-wizard .panel-head p {
+  font-size: 0.875rem;
+}
+.dial-wizard .panel > h2 {
+  margin-bottom: 1rem;
+}
+
+.dial-wizard details > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+.dial-wizard details > summary::-webkit-details-marker {
+  display: none;
+}
+.dial-wizard details > summary::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--wz-muted);
+  border-bottom: 2px solid var(--wz-muted);
+  transform: rotate(-45deg);
+  transition: transform var(--ifm-transition-fast);
+}
+.dial-wizard details[open] > summary::before {
+  transform: rotate(45deg);
+}
+.dial-wizard details[open] > summary {
+  margin-bottom: 1.25rem;
+}
+
+/* The parts of a section, one under the other. */
+.dial-wizard #components,
+.dial-wizard #models,
+.dial-wizard #advanced {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+.dial-wizard #defaults:empty {
+  display: none;
+}
+/* "Default model" in the summary links here: keep it clear of the navbar. */
+.dial-wizard #defaults {
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 1rem);
+}
+
+.dial-wizard .group-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.dial-wizard .group-head p {
+  font-size: 0.8125rem;
+  color: var(--wz-muted);
+}
+
+/* Infima buttons, badges and alerts, fitted to the wizard ----------------------------------- */
+
+/* Round buttons, as in Chat. Outline buttons get a white face, so they show on the tinted page. */
+.dial-wizard .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: 999px;
+}
+.dial-wizard .button--secondary.button--outline {
+  border-color: var(--wz-border);
+  background: var(--wz-surface);
+}
+.dial-wizard .button--secondary.button--outline:hover {
+  background: var(--ifm-color-emphasis-100);
+}
+.dial-wizard .alert {
+  font-size: 0.875rem;
+  border-radius: var(--wz-radius-small);
+}
+/* Soft badges, like "Featured" on a catalog card: a tinted background and colored text. */
+.dial-wizard .badge {
+  --wz-badge: var(--ifm-color-secondary-darkest);
+  border: 0;
+  border-radius: 999px;
+  padding: 0.1875rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: var(--ifm-font-weight-semibold);
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--wz-badge) 80%, var(--ifm-font-color-base));
+  background: color-mix(in srgb, var(--wz-badge) 14%, var(--wz-surface));
+}
+.dial-wizard .badge--secondary {
+  --wz-badge: var(--wz-muted);
+}
+.dial-wizard .badge--success {
+  --wz-badge: var(--ifm-color-success);
+}
+.dial-wizard .badge--primary {
+  --wz-badge: var(--ifm-color-primary);
+}
+.dial-wizard .models-off {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.dial-wizard .icon-button {
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--wz-muted);
+  font-size: 1.375rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.dial-wizard .icon-button:hover {
+  background: var(--ifm-hover-overlay);
+  color: var(--ifm-font-color-base);
+}
+
+/* Cards ------------------------------------------------------------------------------------- */
+
+/* Cards of one size: every row as tall as the tallest card, and every card built the same way,
+   with its text cut to two lines. */
+.dial-wizard .card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-auto-rows: 1fr;
+  gap: 0.75rem;
+}
+.dial-wizard .card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--wz-line);
+  border-radius: var(--wz-radius-card);
+  background: var(--wz-surface);
+  transition: border-color var(--ifm-transition-fast), box-shadow var(--ifm-transition-fast), background var(--ifm-transition-fast);
+}
+.dial-wizard label.card {
+  cursor: pointer;
+}
+.dial-wizard label.card:hover {
+  border-color: var(--wz-border);
+  box-shadow: var(--wz-shadow-raised);
+}
+
+.dial-wizard .card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.dial-wizard label.card-head {
+  cursor: pointer;
+}
+/* The tile and the type label share a color: a component group, Ollama or a provider. */
+.dial-wizard .tone--platform,
+.dial-wizard .tone--ollama {
+  --wz-tone: var(--ifm-color-primary);
+}
+.dial-wizard .tone--ui {
+  --wz-tone: #8b5cf6;
+}
+.dial-wizard .tone--services {
+  --wz-tone: var(--ifm-color-success);
+}
+.dial-wizard .tone--samples {
+  --wz-tone: var(--ifm-color-warning);
+}
+.dial-wizard .tone--provider {
+  --wz-tone: var(--ifm-color-info);
+}
+.dial-wizard .tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--wz-tone) 15%, var(--wz-surface));
+  color: color-mix(in srgb, var(--wz-tone) 80%, var(--ifm-font-color-base));
+  font-size: 0.9375rem;
+  font-weight: var(--ifm-font-weight-bold);
+  letter-spacing: 0.02em;
+}
+.dial-wizard .card-heading {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+.dial-wizard .card-type {
+  font-size: 0.6875rem;
+  font-weight: var(--ifm-font-weight-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--wz-tone) 80%, var(--ifm-font-color-base));
+}
+.dial-wizard .card-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--ifm-font-weight-semibold);
+}
+.dial-wizard .card-head > :last-child:not(.card-heading) {
+  flex: none;
+}
+.dial-wizard .card-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-height: calc(2 * 1.45em);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--wz-muted);
+}
+
+/* Components ------------------------------------------------------------------------------------ */
+
+/* One row per component, in a list like the catalog's list view: the tile; the title with its
+   services, and the description under them; the badge and what it adds; the checkbox. Every row
+   is built the same way, so the rows have one height. */
+.dial-wizard .row-list {
+  border: 1px solid var(--wz-line);
+  border-radius: var(--wz-radius-card);
+  background: var(--wz-surface);
+  overflow: hidden;
+}
+.dial-wizard .component-row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto 18px;
+  align-items: center;
+  gap: 0.375rem 1rem;
+  padding: 0.875rem 1rem;
+  cursor: pointer;
+  transition: background var(--ifm-transition-fast);
+}
+.dial-wizard .component-row + .component-row {
+  border-top: 1px solid var(--wz-line);
+}
+.dial-wizard .component-row:hover {
+  background: var(--ifm-hover-overlay);
+}
+/* Chosen: tinted, with a bar on the left. Added for another component: the same, in green. */
+.dial-wizard .component-row.on,
+.dial-wizard .component-row.on:hover {
+  background: var(--wz-accent-tint);
+  box-shadow: inset 3px 0 0 var(--wz-accent);
+}
+.dial-wizard .component-row.added,
+.dial-wizard .component-row.added:hover {
+  background: var(--wz-added-tint);
+  box-shadow: inset 3px 0 0 var(--wz-added);
+}
+.dial-wizard .component-row.locked {
+  cursor: default;
+}
+.dial-wizard .row-main {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+/* The title and its chips on one line: chips that do not fit go into "+N" (fitChips in ui.js). */
+.dial-wizard .row-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.dial-wizard .row-title .card-title {
+  flex: none;
+}
+.dial-wizard .row-title .chips {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.dial-wizard .row-title .chip {
+  flex: none;
+}
+.dial-wizard .row-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  color: var(--wz-muted);
+}
+.dial-wizard .row-status {
+  display: grid;
+  justify-items: end;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 14rem;
+  font-size: 0.8125rem;
+}
+.dial-wizard .row-status .badge,
+.dial-wizard .row-note {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dial-wizard .row-note {
+  color: var(--wz-muted);
+}
+.dial-wizard .row-check {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--wz-accent);
+}
+.dial-wizard .component-row:not(.on):not(.added) .chip {
+  color: var(--wz-muted);
+}
+
+/* Services as tags, like the tags of a catalog card. Names stay whole. */
+.dial-wizard .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.dial-wizard .chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--wz-line);
+  border-radius: 6px;
+  background: var(--wz-subtle);
+  font-size: 0.75rem;
+  color: var(--ifm-font-color-base);
+}
+.dial-wizard .chip code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  color: inherit;
+  vertical-align: baseline;
+}
+.dial-wizard .chip--more {
+  font-weight: var(--ifm-font-weight-semibold);
+  color: var(--wz-muted);
+}
+.dial-wizard .chip[hidden] {
+  display: none;
+}
+
+/* A card across the whole row: Ollama, and each provider that is on. Its settings come under a
+   line. */
+.dial-wizard .card--wide .card-head {
+  flex-wrap: wrap;
+}
+.dial-wizard .card--wide .card-heading {
+  flex: 1 1 10rem;
+}
+.dial-wizard .card--wide .card-text {
+  min-height: 0;
+}
+.dial-wizard .card--open {
+  border-color: var(--wz-accent-border);
+}
+.dial-wizard .card-body {
+  display: grid;
+  gap: 0.875rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--wz-line);
+}
+.dial-wizard .card-body > .segmented {
+  justify-self: start;
+}
+.dial-wizard .card-body > p.help + .segmented {
+  margin-top: -0.25rem;
+}
+.dial-wizard .card-body > .segmented + p.help {
+  margin-top: -0.375rem;
+}
+
+.dial-wizard .provider-list {
+  display: grid;
+  gap: 0.75rem;
+}
+.dial-wizard .provider-list + .card-grid {
+  margin-top: 0.75rem;
+}
+
+/* Choices -------------------------------------------------------------------------------------- */
+
+.dial-wizard .system-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+.dial-wizard #system .help {
+  margin-top: 0.75rem;
+}
+
+/* Radio buttons as round tabs, like the view switch of the catalog: the chosen one is raised. */
+.dial-wizard .segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 1px solid var(--wz-line);
+  border-radius: 999px;
+  background: var(--wz-subtle);
+}
+.dial-wizard .segmented label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0.3125rem 0.875rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: var(--ifm-font-weight-semibold);
+  color: var(--wz-muted);
+  white-space: nowrap;
+  transition: background var(--ifm-transition-fast), color var(--ifm-transition-fast);
+}
+.dial-wizard .segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.dial-wizard .segmented label:hover {
+  color: var(--ifm-font-color-base);
+}
+.dial-wizard .segmented label:has(input:checked) {
+  background: var(--wz-surface);
+  color: var(--wz-accent);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 10%), 0 0 0 1px var(--wz-line);
+}
+.dial-wizard .segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--wz-accent);
+  outline-offset: 1px;
+}
+
+/* A model to check: a tinted tile, the same size as the others in its list. */
+.dial-wizard .model-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  grid-auto-rows: 1fr;
+  gap: 0.5rem;
+}
+.dial-wizard .model-option {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--wz-radius-small);
+  background: var(--wz-subtle);
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: border-color var(--ifm-transition-fast), background var(--ifm-transition-fast);
+}
+.dial-wizard .model-option:hover {
+  border-color: var(--wz-border);
+}
+.dial-wizard .model-option:has(input:checked) {
+  border-color: var(--wz-accent-border);
+  background: var(--wz-accent-weak);
+}
+.dial-wizard .model-option input {
+  flex: none;
+  accent-color: var(--wz-accent);
+}
+.dial-wizard .model-option > span {
+  min-width: 0;
+}
+.dial-wizard .model-option small {
+  display: block;
+  color: var(--wz-muted);
+  font-size: 0.8125rem;
+}
+.dial-wizard .model-option code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.8125rem;
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
+}
+
+.dial-wizard .switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  flex: none;
+}
+.dial-wizard .switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.dial-wizard .switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--ifm-color-emphasis-400);
+  transition: background var(--ifm-transition-fast);
+  pointer-events: none;
+}
+.dial-wizard .switch span::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--ifm-transition-fast);
+}
+.dial-wizard .switch input:checked + span {
+  background: var(--wz-accent);
+}
+.dial-wizard .switch input:checked + span::after {
+  transform: translateX(16px);
+}
+.dial-wizard .switch input:focus-visible + span {
+  outline: 2px solid var(--wz-accent);
+  outline-offset: 2px;
+}
+
+/* Fields: a bold label over a bordered field, as in the conversation settings. */
+.dial-wizard .fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 0.875rem 1rem;
+}
+.dial-wizard .field {
+  display: grid;
+  align-content: start;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-weight: var(--ifm-font-weight-semibold);
+  color: var(--ifm-font-color-base);
+}
+.dial-wizard .field input,
+.dial-wizard .field select,
+.dial-wizard .inline-add input,
+.dial-wizard .inline-add select,
+.dial-wizard .user-row input[type='text'] {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--wz-border);
+  border-radius: var(--wz-radius-small);
+  background: var(--wz-surface);
+  color: var(--ifm-font-color-base);
+  font: 0.875rem var(--ifm-font-family-base);
+  transition: border-color var(--ifm-transition-fast), box-shadow var(--ifm-transition-fast);
+}
+.dial-wizard .field input:focus,
+.dial-wizard .field select:focus,
+.dial-wizard .inline-add input:focus,
+.dial-wizard .inline-add select:focus,
+.dial-wizard .user-row input[type='text']:focus {
+  border-color: var(--wz-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--wz-accent-weak);
+}
+.dial-wizard .field .optional,
+.dial-wizard .field-help {
+  font-weight: var(--ifm-font-weight-normal);
+  color: var(--wz-muted);
+}
+
+.dial-wizard .toggle-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.dial-wizard .toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  cursor: pointer;
+  border: 1px solid var(--wz-border);
+  background: var(--wz-surface);
+  color: var(--ifm-font-color-base);
+  font: 0.8125rem var(--wz-mono);
+}
+.dial-wizard .toggle-chip[aria-pressed='true'] {
+  background: var(--wz-accent-weak);
+  border-color: var(--wz-accent);
+  color: var(--wz-accent);
+}
+.dial-wizard .toggle-chip .remove {
+  font-family: var(--ifm-font-family-base);
+  font-size: 0.9375rem;
+  line-height: 1;
+  color: var(--wz-muted);
+}
+.dial-wizard .inline-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.375rem;
+}
+.dial-wizard .inline-add.closable {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.dial-wizard .field .model-list {
+  margin-top: 2px;
+  font-weight: var(--ifm-font-weight-normal);
+}
+/* Not the text-field look of .field input. */
+.dial-wizard .field .model-option input {
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.dial-wizard .link-button {
+  border: 0;
+  background: none;
+  padding: 0.25rem 0;
+  cursor: pointer;
+  font: var(--ifm-font-weight-semibold) 0.875rem var(--ifm-font-family-base);
+  color: var(--ifm-link-color);
+}
+.dial-wizard .link-button:hover {
+  text-decoration: underline;
+}
+.dial-wizard .add-hint {
+  font-size: 0.8125rem;
+  font-weight: var(--ifm-font-weight-normal);
+  color: var(--wz-muted);
+}
+
+.dial-wizard .defaults {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 0.875rem 1rem;
+  align-items: start;
+}
+
+/* Users ------------------------------------------------------------------------------------- */
+
+.dial-wizard .user-blocks {
+  display: grid;
+  gap: 0.75rem;
+}
+.dial-wizard .user-block-head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+/* The users as a table, as in the file manager: a header row, and a line between rows. */
+.dial-wizard .user-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1.7fr);
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--wz-line);
+  font-size: 0.875rem;
+}
+.dial-wizard .user-row--head {
+  padding-top: 0;
+  border-top: 0;
+  font-size: 0.6875rem;
+  font-weight: var(--ifm-font-weight-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wz-muted);
+}
+.dial-wizard .user-table--added .user-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr) 2rem;
+}
+.dial-wizard .user-row code {
+  justify-self: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.dial-wizard .user-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+/* A role to give: a round toggle, tinted when it is on. */
+.dial-wizard .role-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--wz-border);
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: var(--ifm-font-weight-semibold);
+  color: var(--wz-muted);
+  transition: background var(--ifm-transition-fast), border-color var(--ifm-transition-fast), color var(--ifm-transition-fast);
+}
+.dial-wizard .role-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.dial-wizard .role-option:hover {
+  color: var(--ifm-font-color-base);
+}
+.dial-wizard .role-option:has(input:checked) {
+  border-color: var(--wz-accent-border);
+  background: var(--wz-accent-weak);
+  color: var(--wz-accent);
+}
+.dial-wizard .role-option:has(input:focus-visible) {
+  outline: 2px solid var(--wz-accent);
+  outline-offset: 1px;
+}
+
+/* Summary ----------------------------------------------------------------------------------- */
+
+.dial-wizard .summary-card > * {
+  min-width: 0;
+}
+.dial-wizard .summary-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--wz-line);
+  border-radius: var(--wz-radius);
+  background: var(--wz-surface);
+  box-shadow: var(--wz-shadow);
+}
+.dial-wizard .stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+.dial-wizard .stat {
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--wz-radius-card);
+  background: var(--wz-subtle);
+}
+.dial-wizard .stat b {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: var(--ifm-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+.dial-wizard .stat span {
+  font-size: 0.75rem;
+  color: var(--wz-muted);
+}
+.dial-wizard .summary-section h3 {
+  margin-bottom: 0.5rem;
+}
+.dial-wizard .summary-list {
+  display: grid;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+}
+.dial-wizard .summary-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.dial-wizard .summary-list li > span {
+  min-width: 0;
+}
+.dial-wizard .summary-list a {
+  font-family: var(--wz-mono);
+  font-size: 0.8125rem;
+  text-align: right;
+}
+.dial-wizard .summary-list small {
+  color: var(--wz-muted);
+  font-size: 0.8125rem;
+  text-align: right;
+}
+.dial-wizard .problems {
+  display: grid;
+  gap: 0.375rem;
+}
+.dial-wizard .problems .alert {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+}
+.dial-wizard .actions {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 0.5rem;
+}
+.dial-wizard .privacy {
+  font-size: 0.8125rem;
+  color: var(--wz-muted);
+}
+/* The run command wraps between words, so all of it shows. */
+.dial-wizard .command {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--wz-radius-small);
+  background: var(--ifm-code-background);
+  font-family: var(--wz-mono);
+  font-size: 0.8125rem;
+}
+.dial-wizard .command span {
+  white-space: nowrap;
+}
+
+/* Explore dialog ---------------------------------------------------------------------------- */
+
+.dial-wizard dialog {
+  width: min(1180px, calc(100vw - 32px));
+  height: min(820px, calc(100vh - 32px));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--wz-line);
+  border-radius: var(--wz-radius);
+  background: var(--wz-surface);
+  color: var(--ifm-font-color-base);
+  box-shadow: var(--ifm-global-shadow-tl);
+}
+.dial-wizard dialog::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+.dial-wizard .explore {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+}
+.dial-wizard .explore-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--wz-line);
+}
+.dial-wizard .explore-body {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  min-height: 0;
+}
+/* The files as a table, as in the file manager: a header row, and a line under each row. */
+.dial-wizard .file-list {
+  overflow: auto;
+  border-right: 1px solid var(--wz-line);
+  padding: 0.5rem 0.75rem;
+}
+.dial-wizard .file-list-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--wz-line);
+  font-size: 0.6875rem;
+  font-weight: var(--ifm-font-weight-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--wz-muted);
+}
+.dial-wizard .file-list button {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--wz-line);
+  background: transparent;
+  color: var(--ifm-font-color-base);
+  font: 0.8125rem var(--wz-mono);
+  cursor: pointer;
+}
+.dial-wizard .file-list button:hover {
+  background: var(--ifm-hover-overlay);
+}
+.dial-wizard .file-list button[aria-current='true'] {
+  background: var(--wz-accent-weak);
+  color: var(--wz-accent);
+}
+.dial-wizard .file-list button span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dial-wizard .file-list button span:last-child {
+  flex: none;
+  color: var(--wz-muted);
+}
+.dial-wizard .file-view {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.dial-wizard .file-view-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--wz-line);
+}
+.dial-wizard .file-view-actions {
+  display: flex;
+  gap: 0.375rem;
+}
+.dial-wizard #file-content {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  overflow: auto;
+  border-radius: 0 0 var(--wz-radius) 0;
+  font: 0.8125rem/1.55 var(--wz-mono);
+  background: var(--ifm-code-background);
+  tab-size: 4;
+}
+
+.dial-wizard .toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translate(-50%, 20px);
+  opacity: 0;
+  pointer-events: none;
+  background: var(--ifm-color-emphasis-900);
+  color: var(--ifm-color-emphasis-0);
+  padding: 0.5625rem 1rem;
+  border-radius: var(--wz-radius-small);
+  font-size: 0.875rem;
+  transition: all var(--ifm-transition-fast);
+  z-index: calc(var(--ifm-z-index-fixed) + 1);
+}
+.dial-wizard .toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.dial-wizard .mobile-bar {
+  display: none;
+}
+
+/* Narrow screens: 996px is where the docs site switches to its mobile navbar. --------------- */
+
+@media (max-width: 996px) {
+  .dial-wizard {
+    padding-top: 1.5rem;
+  }
+  .dial-wizard .wizard-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dial-wizard .wizard-sidebar {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    margin: 0;
+    padding: 0;
+  }
+  .dial-wizard .mobile-bar {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 0.5rem;
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin-top: 1rem;
+    padding: 0.625rem 0;
+    background: color-mix(in srgb, var(--ifm-color-primary) 5%, var(--ifm-color-emphasis-100));
+    border-top: 1px solid var(--wz-line);
+  }
+  /* Above the mobile bar, not over its buttons. */
+  .dial-wizard .toast {
+    bottom: 5rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .dial-wizard .panel {
+    padding: 1rem;
+  }
+  /* Smaller tags on phones, so long service names take fewer lines. */
+  .dial-wizard .chip {
+    padding: 0 0.375rem;
+    font-size: 0.6875rem;
+  }
+  /* A component row: the badge and what it adds go under the description. */
+  .dial-wizard .component-row {
+    grid-template-columns: 2.5rem minmax(0, 1fr) 18px;
+    align-items: start;
+  }
+  /* Every part gets its column: parts that span rows are placed first, so they would take the
+     first free columns otherwise. */
+  .dial-wizard .component-row .tile {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .dial-wizard .row-main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .dial-wizard .row-check {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+  .dial-wizard .row-status {
+    grid-column: 2;
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    max-width: none;
+  }
+  .dial-wizard .row-status:empty {
+    display: none;
+  }
+  /* A user: the name and password side by side, the roles and the rest under them. */
+  .dial-wizard .user-row--head {
+    display: none;
+  }
+  .dial-wizard .user-row,
+  .dial-wizard .user-table--added .user-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .dial-wizard .user-row > :nth-child(3),
+  .dial-wizard .user-row > :nth-child(4):not(.icon-button) {
+    grid-column: 1 / -1;
+  }
+  .dial-wizard .user-row > .icon-button {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .dial-wizard .wizard-header p {
+    font-size: 1rem;
+  }
+  .dial-wizard .explore-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 160px minmax(0, 1fr);
+  }
+  .dial-wizard .file-list {
+    border-right: 0;
+    border-bottom: 1px solid var(--wz-line);
+  }
+}
