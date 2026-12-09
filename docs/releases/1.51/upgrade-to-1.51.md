@@ -6,28 +6,25 @@
 - [Before upgrade](#before-upgrade)
   - [General notes](#general-notes)
   - [Release-specific notes](#release-specific-notes)
-    - [ai-dial-core](#ai-dial-core-0510-rc0)
-    - [ai-dial-admin-backend](#ai-dial-admin-backend-0240-rc0)
-    - [ai-dial-admin-frontend](#ai-dial-admin-frontend-0240-rc0)
-    - [ai-dial-admin-deployment-manager-backend](#ai-dial-admin-deployment-manager-backend-0240-rc0)
-    - [ai-dial-admin-evaluation-framework-backend](#ai-dial-admin-evaluation-framework-backend-070-rc0)
-    - [ai-dial-chat](#ai-dial-chat-140-rc2)
+    - [ai-dial-admin-deployment-manager-backend](#ai-dial-admin-deployment-manager-backend-0240)
+    - [ai-dial-admin-evaluation-framework-backend](#ai-dial-admin-evaluation-framework-backend-070)
+    - [ai-dial-admin-frontend](#ai-dial-admin-frontend-0240)
+    - [ai-dial-analytics](#ai-dial-analytics-0240)
+    - [ai-dial-analytics-enrichment-runner](#ai-dial-analytics-enrichment-runner-0240)
+    - [ai-dial-analytics-mcp](#ai-dial-analytics-mcp-0240)
+    - [ai-dial-chat](#ai-dial-chat-140)
+    - [ai-dial-quickapps-backend](#ai-dial-quickapps-backend-0151)
+    - [ai-dial-quickapps-frontend](#ai-dial-quickapps-frontend-050)
+    - [ai-dial-admin-backend](#ai-dial-admin-backend-0240)
     - [ai-dial-chat-themes](#ai-dial-chat-themes-0230)
-    - [ai-dial-quickapps-backend](#ai-dial-quickapps-backend-0150-rc0)
-    - [ai-dial-quickapps-frontend](#ai-dial-quickapps-frontend-050-rc0)
-    - [ai-dial-analytics](#ai-dial-analytics-0240-rc0)
-    - [ai-dial-analytics-enrichment-runner](#ai-dial-analytics-enrichment-runner-0240-rc0)
-    - [ai-dial-analytics-mcp](#ai-dial-analytics-mcp-0240-rc0)
+    - [ai-dial-core](#ai-dial-core-0510-rc7)
+    - [ai-dial-adapter-openai](#ai-dial-adapter-openai-0470)
+    - [ai-dial-adapter-vertexai](#ai-dial-adapter-vertexai-0430)
+    - [ai-dial-openapi-to-mcp](#ai-dial-openapi-to-mcp-030)
     - [ai-dial-scheduler](#ai-dial-scheduler-040-rc0)
-    - [ai-dial-openapi-to-mcp](#ai-dial-openapi-to-mcp-030-rc0)
-    - [ai-dial-adapter-openai](#ai-dial-adapter-openai-0470-rc0)
-    - [ai-dial-adapter-vertexai](#ai-dial-adapter-vertexai-0430-rc0)
     - [ai-dial-model-provider](#ai-dial-model-provider-020-rc0)
 
 ## Versions
-adapters
-analytics 1.0
-eval
 
 1. Helm chart versions:
    - dial: `-`
@@ -69,384 +66,207 @@ eval
 - Please review the [Config changes](#config-changes) chapter carefully for each component that is used in your DIAL installation. Changes in components' configuration may be required.
 - Please check if any image tag overrides (`image.tag`) are present and remove them if they are not required anymore.
 - Please check and add `image.repository` to change the image location for `redis`, `postgresql`, `keycloak` and `keycloakConfigCli` components to start using alternative Docker registries (e.g. Amazon ECR Public Gallery) if required.
-- **Upgrade together:** ai-dial-analytics `0.24`, ai-dial-analytics-enrichment-runner `0.24` and ai-dial-admin-frontend `0.24` (the ADAS ↔ Enrichment Runner contract version rises from `4` to `7`). ai-dial-quickapps-frontend `0.5` is built against the ai-dial-chat `1.4` libraries.
 
 > Environment variable tables below use the same columns: **Required** is `Yes` (the service does not start without the variable) or `No`, and **Default** is the value applied when the variable is not set — `unset` means the variable has no default value.
 
 ### Release-specific notes
 
-#### ai-dial-core `0.51.0-rc.0`
+#### ai-dial-admin-deployment-manager-backend `0.24.0`
 
-##### Breaking changes
-
-| Previous configuration | Required action |
-|---|---|
-| Clients or monitoring that treat every spending refusal as `429` (`spendingLimits.mode: enforce`) | A call that no budget covers now gets **`403`** with `error.code` `no_budget` (Claude Code / Codex routes: `402` for Messages, `400` for Responses). A used-up budget is still `429` with `retry-after` and `error.code` `budget_exhausted`. Update clients and alerts (#2374, #2360, #2349) |
-| Org units relying on the built-in roles to show child units | The built-in `member` role is removed, and `admin` / `editor` / `viewer` no longer grant `read org-units/**`. Define a config role in `orgUnitRoles` that grants it, and add that grant to `admin` as well (#2306, #2289) |
-| Org-unit role assignments on a `roles` subject that matches API keys | API keys now act through their org-unit roles like people do, including write and approve. A role assigned to the "every caller" subject gives **every API key** that role's full rights. Review assignments before upgrading (#2319) |
-| Custom Redisson settings under `redis.singleServerConfig` / `redis.clusterServersConfig` / `redis` | Redisson is upgraded from 3.52.0 to 4.8.0, and Core fails to start on a setting Redisson does not know. Check setting names against the Redisson docs (#2293) |
-| Custom plugin jars or JVM options | The runtime image moves from `eclipse-temurin:21-jdk-alpine` to `eclipse-temurin:25-jdk-alpine` (Java 25). Plugin jars must be rebuilt for each Core version (#2278, #2216) |
-
-##### New static settings
-
-Static settings can also be set through an environment variable named `aidial.` + the setting key.
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `plugins.dir` | No | `plugins` (`/app/plugins` in the image) | [Preview] Directory plugin code is loaded from at start, laid out as `<group>/<plugin>/`. Mount custom plugins under `custom/`, never over `builtin/` (#2216, #2300) |
-| `plugins.include` | No | `["*"]` | [Preview] Patterns (`*` or `<group>/<plugin>`) of plugin directories to load. An empty list stops the start (#2300) |
-| `plugins.exclude` | No | `[]` | [Preview] Patterns of plugin directories not to load, e.g. `builtin/echo,custom/old` (#2300) |
-| `adminSystemImport.stallTimeout` | No | `60000` | [Preview] Time in ms the import waits for the next upload chunk before failing with `408` (#2213) |
-| `adminSystemImport.progressInterval` | No | `15000` | Time in ms between progress lines while a replace import runs (#2213) |
-| `adminSystemImport.parallelism` | No | `4` | Number of parallel blob storage calls during an import. Above `5`, also raise `-Dhttp.maxConnections` (#2213) |
-| `applications.allowUserAuthoredDependencies` | No | `false` | Whether user-authored applications may declare `resource_dependencies`. Dependencies apply only after admin consent (#1940) |
-| `identityProviders.*.costObjectPath` | No | unset | Replaces `projectPath`. Claim that holds the JWT user's cost object, used for budgets and analytics (#2373) |
-
-##### Deprecated static settings
-
-| Variable | Replacement | Description |
-|---|---|---|
-| `identityProviders.*.projectPath` | `identityProviders.*.costObjectPath` | Still read when `costObjectPath` is unset; Core logs a warning at start (#2373) |
-
-##### New dynamic settings
-
-- `routers` — a new deployment type that picks the model serving a request. Aliases may now target a router and carry default headers. See `docs/dynamic-settings/routers.md` (#2286, #2303)
-- `plugins` [Preview] — in-process plugin instances (`type`, `settings`). Model, interface and translator `baseUrl` accept `dial-plugin://<name>`. See `docs/dynamic-settings/plugins.md` (#2216, #2358)
-
-##### Behavioral changes
-
-- **Analytics rows** gain a `cost_object` object (`id`, `source`), and the OTel JSON log layout adds `user.cost_object` and `user.cost_object.source`. Update strict downstream schemas (#2373)
-- **Admin system import** [Preview] — `POST /v1/admin/system-import` defaults to `mode=merge`. A restore or clone must send `mode=replace` (#2213)
-- **OpenAPI spec** is served anonymously at `GET /openapi.yaml`. Allow that path on the ingress if you expose it (#2332)
-- **External services** support dynamic client registration and PKCE. DCR registers only `toolsets.security.allowedRedirectUris`, so that list must be set (#2311)
-
-##### Additional changes
-
-> [!NOTE]
-> Added by the release agent from the component release notes. Review and move into the sections above.
-
-- **Unit approvers can self-approve publication requests** — Approvers can now approve or reject their own publication requests into their unit; review approval workflows/policies since self-approval is now permitted (#2267).
-- **Unit editors/admins lose ability to modify application interceptors** — Only DIAL admins may add, remove or reorder application interceptors now; unit editors/admins should expect interceptor-change saves to fail or no-op (#2271).
-- **Recreate external services registered before `toolsets.security.allowedRedirectUris` was updated** — If a service was registered before the list was updated with a new URI, delete and re-create it, since `discovery_url` can't be changed on a client Core already registered.
-- **Do not roll back to 0.50.6 after using `discovery_url`/PKCE fields** — Once data is written by 0.50.7, 0.50.6 returns 400 for applications whose external service stores `discovery_url`, drops stored PKCE verifiers, and fails to start on a config containing `discovery_url`; verify no such data exists before any rollback.
-- **Plugin API library renamed to `com.epam.aidial:aidial-core-plugin-api`** — Update custom plugin build dependencies to the new coordinates before rebuilding plugins for this release (#2290).
-- **Writes that would keep an undecryptable secret are now refused with 400** — Entities with an unreadable stored secret can be repaired, but a write that would keep the unreadable secret is now refused with 400 naming the field to resend; update clients to handle this new error (#2281).
-- **PKCE must be explicitly re-enabled for services saved before this release** — Services saved on 0.50.6 with `code_challenge_method` keep signing in without PKCE even after upgrade; re-set `code_challenge_method` (clear it, then set `S256`) to actually turn PKCE on.
-- **Analytics log now includes budget information** — Update downstream analytics consumers/dashboards for the new budget fields added to the analytics log (#2308).
+This release moves the container runtime to Java 25. Please review the [0.24.0 infra changelog entry](https://github.com/epam/ai-dial-admin-deployment-manager-backend/blob/0.24.0/docs/INFRA-CHANGELOG.md#0240) before proceeding.
 
 ---
 
-#### ai-dial-admin-backend `0.24.0-rc.0`
+#### ai-dial-admin-evaluation-framework-backend `0.7.0`
 
-> [!IMPORTANT]
-> **ai-dial-admin-backend is being decommissioned.** 0.24.0 is planned as its last release; after it there will be no more features, fixes or security updates. DIAL Core holds its own configuration, and Admin Frontend connects to Core directly. Plan the migration with the [decommissioning runbook](https://github.com/epam/ai-dial-admin-backend/blob/0.24.0-rc.0/docs/admin-backend-decommission.md) (#1223).
+### New environment variables
 
-##### Prerequisites for decommissioning
-
-| Component | Requirement |
-|---|---|
-| DIAL Core | `>= 0.50.0` to migrate config into blob storage (`POST /v1/admin/config/file/migrate`); `>= 0.51.0` if config files define `routers` or `plugins` |
-| ai-dial-admin-frontend | `>= 0.22`. Core-only mode is on when `DIAL_ADMIN_API_URL` is **removed**; an empty value does not work |
-| DIAL Core settings | `access.admin.rules` must match your admins, otherwise every caller is denied on the admin API |
-
-> [!CAUTION]
-> Core has no replacement for entity history, rollback, activity audit, config import/export, telemetry dashboards, the usage log, Adapters, Interceptor Runners, Interceptor Templates, container endpoint refresh from Deployment Manager, and topics on keys, roles, routes and interceptors. Dump the admin-backend database before you start — it is the only copy of this data.
-
----
-
-#### ai-dial-admin-frontend `0.24.0-rc.0`
-
-##### New environment variables
+Required follows `docs/configuration.md`; packaged defaults satisfy `Yes`.
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `GRAFANA_TRACES_URL` | No | unset | Grafana root URL. When set, asset application pages show a `Traces in Grafana` dropdown. Separate from `GRAFANA_LINK` (#5544) |
-| `GRAFANA_TEMPO_DATASOURCE_UID` | No | `tempo` | UID of the Grafana Tempo datasource; used only with `GRAFANA_TRACES_URL` (#5544) |
-| `GRAFANA_ORG_ID` | No | `1` | Grafana organization ID (#5544) |
-| `AUTH_KEYCLOAK1_CLIENT_ID`, `AUTH_KEYCLOAK1_SECRET`, `AUTH_KEYCLOAK1_HOST`, `AUTH_KEYCLOAK1_NAME`, `AUTH_KEYCLOAK1_SCOPE`, `AUTH_KEYCLOAK1_ADMIN_ROLE_NAMES`, `AUTH_KEYCLOAK1_DIAL_ROLES_FIELD` | No | `AUTH_KEYCLOAK1_SCOPE`: `openid email profile offline_access` | Second Keycloak identity provider (id `keycloak1`), matching DIAL Core (#5665) |
+| `METRIC_PROVIDERS_DEFAULTS_CONNECT_TIMEOUT_MS` | No | `5000` | Connection timeout in milliseconds for providers without their own timeout; minimum `0`. Startup fails if the bound property is missing. |
+| `METRIC_PROVIDERS_DEFAULTS_READ_TIMEOUT_MS` | No | `30000` | Read timeout in milliseconds for providers without their own timeout; minimum `0`. Startup fails if the bound property is missing. |
+| `METRIC_PROVIDERS_DIAL_CONNECT_TIMEOUT_MS` | No | `5000` | HTTP connection timeout in milliseconds for the stock `dial` provider; minimum `0`. |
+| `METRIC_PROVIDERS_DIAL_READ_TIMEOUT_MS` | No | `150000` | HTTP read timeout in milliseconds for the stock `dial` provider; minimum `0`. |
+| `METRIC_PROVIDERS_EXTRA_CONNECT_TIMEOUT_MS` | No | `5000` | HTTP connection timeout in milliseconds for the stock `extra` provider; minimum `0`. |
+| `METRIC_PROVIDERS_EXTRA_READ_TIMEOUT_MS` | No | `150000` | HTTP read timeout in milliseconds for the stock `extra` provider; minimum `0`. |
+| `ANALYTICS_RUN_PASS_COUNTS_RECONCILIATION_ENABLED` | No | `true` | Whether the reconciliation job runs; `false` makes every scheduled pass a no-op. |
+| `ANALYTICS_RUN_PASS_COUNTS_RECONCILIATION_INITIAL_DELAY_MS` | No | `60000` | Delay in milliseconds between startup and the first reconciliation pass; minimum `0`. |
+| `ANALYTICS_RUN_PASS_COUNTS_RECONCILIATION_INTERVAL_MS` | No | `3600000` | Delay in milliseconds between the end of one pass and the next; minimum `1`. |
+| `ANALYTICS_RUN_PASS_COUNTS_RECONCILIATION_BATCH_SIZE` | No | `500` | Number of completed runs per batch, with one meta read page and one analytics transaction; minimum `1`. |
+| `ANALYTICS_RUN_PASS_COUNTS_RECONCILIATION_MIN_COMPUTATION_AGE_MS` | No | `600000` | Minimum computation age in milliseconds before recording pass counts; younger computations wait for a later pass. Minimum `0`. |
 
-##### Removed environment variables
+### Removed environment variables
 
 | Variable | Reason |
 |---|---|
-| `ORG_UNITS_GROUP_CLAIM` | No longer read. Org-unit role holders are added as a `Custom claim` in the UI; existing assignments keep working (#5541) |
+| `METRIC_PROVIDERS_SYNC_FIXED_DELAY_MS` | Removed an unused scheduling setting; use `METRIC_PROVIDERS_SYNC_CRON` for recurring sync (#301). |
+| `BLOB_STORAGE_MAX_FILE_SIZE_BYTES` | Removed unused blob-storage configuration; file storage remains in DIAL Core (#301). |
+| `BLOB_STORAGE_MAX_FILES_PER_SUITE` | Removed unused blob-storage configuration; file storage remains in DIAL Core (#301). |
 
-##### New `DISABLE_MENU_ITEMS` values
+### Behavioral changes
 
-| Value | Description |
-|---|---|
-| `platformrouters` | Auto Routers (#5472) |
-| `platformplugins` | Plugins (#5563) |
-| `platformaliases` | Aliases (#5547) |
-| `systemhealth` | Evaluation → System Health [Preview] (#5697) |
+> [!NOTE]
+> These take effect automatically on upgrade unless noted otherwise.
 
-##### Prerequisites
+- **Concurrency limit** — `test-suite-run.execution.max-concurrency-level` defaults to `5` instead of `50`; higher concurrency requests return HTTP 400 unless the property is overridden #305 (#306)
+- **Dashboard history** — missing pass counts are reconciled one minute after startup, then hourly; history may be incomplete until a pass finishes, and computations younger than 10 minutes are deferred #315 (#316, #321)
+- **Tracing** — `eval.testcase.execute` and `eval.testcase.metrics` are separate short root traces linked to `eval.run`; dashboards must not assume one parent-child waterfall (#290, #300, #302)
+- **Metric-provider defaults** — provider entries without explicit timeouts inherit `metric-providers.defaults`; deployments replacing the packaged YAML must define both default timeouts (#301)
+
+### Database migrations
+
+> [!NOTE]
+> Flyway applies this automatically on startup; the service account needs DDL privileges on both schemas. This migration is additive.
+
+- **analytics** — `V1.23__CreateRunPassCountsTable.sql` — adds append-only per-run/per-computation pass counts and lookup indexes #315 (#316)
+
+### API / contract changes
+
+> [!NOTE]
+> Existing export timestamp formats and default run-validation limits change; full REST reference is available in Swagger UI (`/swagger-ui.html`).
+
+- **Export timestamps** — `createdAt`/`computedAt` in eval-summary CSV exports and `GET /api/v1/analytics/eval-summaries/export/preview` change from epoch milliseconds to millisecond-precision ISO UTC strings such as `2026-05-25T10:22:12.226Z`; ordinary JSON APIs remain epoch milliseconds #23 (#322, #326)
+- **Run validation** — without a concurrency-limit override, requests with `runConfig.execution.concurrencyLevel` between `6` and `50` now return HTTP 400 #305 (#306)
+
+### New environment variables
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `SCHEDULER_EVAL_BASE_URL` | Conditional | - | Base URL of this backend reachable from the scheduler, which calls `{base}/api/v1/test-suites/{suiteId}/runs`; schedule create/edit returns HTTP 400 while it is blank. |
+| `SCHEDULER_APP_ID` | No | `public/dial_scheduler__1.0.0` | DIAL application id of the scheduler; must not be blank. |
+| `SCHEDULER_SERVICE_ID` | No | `dial-native` | Scheduler `service_id` that selects the credential the scheduler uses when calling EF; must not be blank. |
+| `SCHEDULER_TIMEOUT_SECONDS` | No | `120` | Timeout in seconds the scheduler applies to each run-trigger call; minimum `1`. |
+| `SCHEDULER_FIRE_DETAIL_TIMEOUT_MS` | No | `10000` | Deadline in milliseconds for linking one page of fire history to EF runs; unresolved fires are returned without a run link. Minimum `1`. |
+
+### Behavioral changes
+
+> [!NOTE]
+> These take effect automatically on upgrade unless noted otherwise.
+
+- **Suite deletion** — deleting a suite first deletes its schedules in the DIAL Core scheduler; best effort and never blocks the deletion, so a schedule it cannot remove keeps firing into HTTP 404 until its owner deletes it #32 (#336)
+
+### DIAL Configuration changes
 
 > [!IMPORTANT]
-> **Automatic OAuth client registration** (`Register automatically` on an application's external service) needs DIAL Core `0.51.0` (epam/ai-dial-core#2311). In Core, `toolsets.security.allowedRedirectUris` must list `<admin origin>/external-service-signin` (plus Chat's callback if users sign in from Chat). With an empty list every save fails with `400`; without the admin callback sign-in from the panel fails (#5616).
+> Scheduled runs are opt-in: they need the DIAL Core scheduler application and `SCHEDULER_EVAL_BASE_URL`. Without them, schedule endpoints fail and nothing else changes.
+>
+> **Setup** (#336):
+>
+> **Deploy** the DIAL Core scheduler application, reachable with EF callers' credentials — EF calls it as `public/dial_scheduler__1.0.0` unless `SCHEDULER_APP_ID` overrides it.
 
-- **Routers with `Editor URL`** need DIAL Core with epam/ai-dial-core#2303; an older Core answers `400` (#5588)
-- **[Preview] `Run with model` in LLM enrichment preview** needs ai-dial-analytics-enrichment-runner `0.24` and ai-dial-analytics `0.24` (contract `7`). A run can take several minutes, so every ingress or proxy in front of the admin panel and `DIAL_ANALYTICS_RUNNER_API_URL` must allow long requests. Each run counts towards the pipeline's daily spend budget (#5695)
-- **Sessions source** is now set in System Properties → `Sessions source` and stored by ADAS under `/v1/settings/sessions-source` (needs ai-dial-analytics `0.24`). Reading needs `SETTINGS_READ`, saving `SETTINGS_WRITE`; a `roles-mapping` that lists raw privileges must add them (#5509)
-- **Session ratings** are read from enrichments with `rate_pos_count`, `rate_zero_count` and `rate_neg_count` instead of the `response_ratings` table; without such enrichments ratings are hidden (#5509)
-
-##### Additional changes
+### Database migrations
 
 > [!NOTE]
-> Added by the release agent from the component release notes. Review and move into the sections above.
+> Flyway applies these automatically on startup; the service account needs DDL privileges on both schemas. Both migrations are additive.
 
-- **Analytics role-keyed table API** — Deploy an Analytics service that supports the role-keyed table access API; the old grants and row-policy endpoints are no longer used, saved chart configs must accept `y_field` arrays and `chart.legend`, and input token budgets plus selective access export/import need Analytics `0.24` support.
-- **Session ratings enrichment placement** — Provide the ratings enrichment on both the Sessions base table and `dial_usage_log` (grained by `response_id`) for span/trace feedback, and keep `comment_sample` sensitive while leaving the counts non-sensitive.
-- **Router alias Core requirements** — Router alias targets need DIAL Core #2286 and stored alias default headers need DIAL Core #2309 on every Core pod; older Core versions reject these fields.
-- **HTTP telemetry semantic convention change** — `@opentelemetry/instrumentation-http` now emits only stable semantic conventions, so any external queries or dashboards depending on legacy HTTP attributes must be updated since `OTEL_SEMCONV_STABILITY_OPT_IN` no longer selects legacy or duplicate output.
+- **meta** — `V1.39__CreateTestSuiteSchedulesTable.sql` — creates the `test_suite_schedules` link table (schedule id → suite id) #32 (#336)
+- **meta** — `V1.40__AddScheduleTagging.sql` — adds nullable `test_suite_runs.schedule_id` and `test_suite_schedules.schedule_ref` with partial indexes #32 (#336)
 
----
+### API / contract changes
 
-#### ai-dial-admin-deployment-manager-backend `0.24.0-rc.0`
+> [!NOTE]
+> All changes are additive; full REST reference is available in Swagger UI (`/swagger-ui.html`).
 
-- The runtime base image changes from `amazoncorretto:21-alpine` to `eclipse-temurin:21.0.13.1_2-jre-alpine` (JRE only). User (`appuser`, UID 1001), entrypoint and exposed ports (`8080`, `9464`) are unchanged; JDK diagnostic tools are no longer in the image (#439).
-
-No new environment variables, configuration changes or database migrations.
+- **Schedules** — new `POST`/`GET /api/v1/test-suites/{testSuiteId}/schedules`, `GET`/`PUT`/`DELETE /api/v1/schedules/{scheduleId}`, `POST /api/v1/schedules/{scheduleId}/pause` and `/resume`, and `GET /api/v1/schedules/{scheduleId}/runs` (fire history with the EF run id and live status) #32 (#336)
+- **Runs** — run responses gain `scheduleId` (omitted for manual runs); `POST /api/v1/test-suites/{testSuiteId}/runs` accepts a scheduler-set `scheduleRef` query parameter; Query DSL `test_suite_runs` adds `schedule_id` #32 (#336)
 
 ---
 
-#### ai-dial-admin-evaluation-framework-backend `0.7.0-rc.0`
+#### ai-dial-admin-frontend `0.24.0`
+
+This release removes one optional variable; a deployment that still sets it is unaffected.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `ORG_UNITS_GROUP_CLAIM` | — | — | Removed; org-unit role holders take their claim name per assignment, and assignments on the old claim keep working as `<claim>=<value>` |
 
 > [!IMPORTANT]
-> The default ceiling for run concurrency drops from `50` to `5`. A run that asks for an `execution.concurrencyLevel` above `5` is now rejected with HTTP 400. To keep a higher limit, set `TEST_SUITE_RUN_EXECUTION_MAX_CONCURRENCY_LEVEL`.
+> To use automatic registration, run DIAL Core with [epam/ai-dial-core#2311](https://github.com/epam/ai-dial-core/pull/2311) and configure `toolsets.security.allowedRedirectUris` before creating the service: include `<admin origin>/external-service-signin`, plus Chat's callback if users sign in from Chat. An empty list makes registration fail; a missing admin callback breaks panel sign-in and requires deleting and re-adding the service after correcting the list. Existing manually registered clients are unaffected. See the [deployment prerequisites](https://github.com/epam/ai-dial-admin-frontend/blob/0.23.4/docs/INFRA-CHANGELOG.md#0230).
 
-##### New environment variables
+> [!IMPORTANT]
+> Coordinate Analytics service and enrichment-runner upgrades before enabling the new capabilities. Table access uses the replacement role-keyed API, saved charts require the updated schema, and Run with model requires both services on contract `7`; mismatched Analytics and runner versions stall enrichment work. Dynamic Client Registration also requires DIAL Core support and an allowed sign-in callback.
 
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `ANALYTICS_RUN_PASS_COUNTS_RECONCILIATION_ENABLED` | No | `true` | Scheduled job that records missing pass counts for `COMPLETED` runs (#316) |
-| `ANALYTICS_RUN_PASS_COUNTS_RECONCILIATION_INITIAL_DELAY_MS` | No | `60000` | Delay between startup and the first pass (#316) |
-| `ANALYTICS_RUN_PASS_COUNTS_RECONCILIATION_INTERVAL_MS` | No | `3600000` | Delay between passes (#316) |
-| `ANALYTICS_RUN_PASS_COUNTS_RECONCILIATION_BATCH_SIZE` | No | `500` | Completed runs handled per batch (#316) |
-| `ANALYTICS_RUN_PASS_COUNTS_RECONCILIATION_MIN_COMPUTATION_AGE_MS` | No | `600000` | Minimum age of a run's latest computation before it is recorded (#316) |
-| `METRIC_PROVIDERS_DEFAULTS_CONNECT_TIMEOUT_MS` | No | `5000` | Connect timeout for metric provider entries that do not set their own (#301) |
-| `METRIC_PROVIDERS_DEFAULTS_READ_TIMEOUT_MS` | No | `30000` | Read timeout for metric provider entries that do not set their own (#301) |
-| `METRIC_PROVIDERS_DIAL_CONNECT_TIMEOUT_MS` / `METRIC_PROVIDERS_EXTRA_CONNECT_TIMEOUT_MS` | No | `5000` | Connect timeout of the built-in `dial` and `extra` providers (previously hardcoded) (#301) |
-| `METRIC_PROVIDERS_DIAL_READ_TIMEOUT_MS` / `METRIC_PROVIDERS_EXTRA_READ_TIMEOUT_MS` | No | `150000` | Read timeout of the built-in `dial` and `extra` providers (previously hardcoded) (#301) |
-
-##### Environment variables with changed defaults
-
-| Variable | Old default | New default | Description |
-|---|---|---|---|
-| `TEST_SUITE_RUN_EXECUTION_MAX_CONCURRENCY_LEVEL` | `50` | `5` | Highest concurrency a run may request; clients can read it from `GET /api/v1/test-suite-runs/config` (#306) |
-
-##### Removed environment variables
-
-| Variable | Reason |
-|---|---|
-| `BLOB_STORAGE_MAX_FILE_SIZE_BYTES`, `BLOB_STORAGE_MAX_FILES_PER_SUITE` | The unused `blob-storage` block is removed from `application.yml` (#301) |
-| `METRIC_PROVIDERS_SYNC_FIXED_DELAY_MS` | Never used; recurring metric sync still needs `METRIC_PROVIDERS_SYNC_CRON` (#301) |
-
-##### Breaking changes
-
-| Previous configuration | Required action |
-|---|---|
-| Runs, clients or automation that use `concurrencyLevel` between 6 and 50 | Set `TEST_SUITE_RUN_EXECUTION_MAX_CONCURRENCY_LEVEL` to the limit you need, otherwise these runs fail with HTTP 400 (#306) |
-| A custom `application.yml` that replaces the packaged one | Add `metric-providers.defaults.connect-timeout-ms` and `metric-providers.defaults.read-timeout-ms`; both are required, otherwise startup fails (#301) |
-
-##### Database migrations
-
-> [!NOTE]
-> Flyway applies this automatically on startup. It only adds a table.
-
-- **analytics** — `V1.23__CreateRunPassCountsTable.sql` — creates `run_pass_counts`; the reconciliation job fills it for existing runs (#316)
-
-##### Behavioral changes
-
-- **Pass-count reconciliation** — runs completed before the upgrade are missing from run trends, suite health and the pass-rate card until the first reconciliation pass (60 s after startup by default, then hourly) (#316)
-- **Pass-rate numbers** — a failed or metric-errored test case with no score row no longer counts as passed, so pass rates go down for suites with the default scoring setup (#316)
-
-##### API / contract changes
-
-> [!NOTE]
-> All changes are additive except where marked **Breaking**. Full REST reference is available in Swagger UI (`/swagger-ui.html`).
-
-- **New endpoints** — `GET /api/v1/test-suite-runs/config` #305 (#306), `POST /api/v1/analytics/test-suites/pass-rate` (#304, #316), `GET /api/v1/analytics/test-suites/run-trends` (#316), `GET /api/v1/analytics/test-suites/health-distribution` #315 (#321), `POST /api/v1/costs/total` (#324)
-- **Breaking** — try-it-out for streaming deployments: `response.body` now holds the assembled JSON response and parsed events are only in `response.events`; clients reading `response.body.events` must switch to `response.events` #318 (#319)
-- **Changed** — assembled streaming responses keep `choices[0].message.custom_fields`; extracted response columns can change for streaming deployments #318 (#319, #329)
-- **Breaking** — eval-summary CSV export and `GET /api/v1/analytics/eval-summaries/export/preview` return `createdAt` / `computedAt` as ISO 8601 UTC strings instead of epoch ms. Results import accepts both #23 (#322, #326)
-
-##### Additional changes
-
-> [!NOTE]
-> Added by the release agent from the component release notes. Review and move into the sections above.
-
-- **Tracing structure change** — `eval.testcase.execute` and `eval.testcase.metrics` are now separate short root traces linked to `eval.run` instead of a single parent-child waterfall; update any tracing dashboards or alerting that assumed the old structure (#290, #300, #302)
-- **Migration DDL privileges** — the service account running Flyway needs DDL privileges on both schemas to apply `V1.23__CreateRunPassCountsTable.sql`; verify the account's permissions before upgrading (#316)
-
----
-
-#### ai-dial-chat `1.4.0-rc.2`
-
-##### Breaking changes
-
-| Previous configuration | Required action |
-|---|---|
-| Publishing with access rules (`rules` in publish requests, the publish-rules endpoint, `PUBLICATION_FILTER_SOURCES`) | Rules can no longer be set from Chat; requests that still send `rules` get `400`. Remove `PUBLICATION_FILTER_SOURCES` and update integrations that send rules (#9975) |
-| `API_PREFIX` / `PORT` were not validated | Startup now fails if `API_PREFIX` has a leading or trailing `/` or other invalid characters, or if `PORT` is not an integer from 0 to 65535. Use e.g. `api`, not `/api` (#9944) |
-| Config Studio schema uploaded under `appId` `chat-ui` | Config Studio instances must use `appId` `ai-dial-chat`. Upload the schema index from `apps/chat-api/managed-config-schema/` (#9908, #9953, #9968) |
-| Overlay hosts that pass the deprecated `signInOptions` | Switch to `auth.autoSignInProvider` with a `providerUiModes` entry; deprecated `ChatVisualizerConnector` APIs are removed. See `docs/chat-overlay-migration-guide.md` (#10042) |
-
-##### New environment variables
+No `0.24.0` upgrade guide is present at this tag. Review the [infrastructure changelog](https://github.com/epam/ai-dial-admin-frontend/blob/0.24.0-rc.0/docs/INFRA-CHANGELOG.md#0240) and the requirements below before upgrading.
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `MANAGED_CONFIG_MODE` | No | `off` | Reads published Config Studio snapshots: `off`, `shadow` or `active`. `off` is the rollback (#9883) |
-| `MANAGED_CONFIG_INSTANCES` | Yes, unless mode is `off` | unset | `appId=instanceId` pairs, e.g. `ai-dial-chat=chat-dev`. Each `appId` must be in `CLIENT_CONFIG_APP_IDS` (#9883) |
-| `MANAGED_CONFIG_API_KEY` | Yes, unless mode is `off` | unset | Core API key that reads the published snapshot. Store it as a secret (#9883) |
-| `MANAGED_CONFIG_MAX_STALENESS_SECONDS` | Yes, unless mode is `off` | unset | How long a snapshot stays usable after its last successful check (3 × refresh interval to `86400`) (#9883) |
-| `MANAGED_CONFIG_REFRESH_INTERVAL_SECONDS` | No | `60` | Server snapshot refresh interval, `15`–`3600` (#9883) |
-| `MANAGED_CONFIG_CLIENT_REFRESH_SECONDS` | No | `120` | Browser client-config refresh interval, `30`–`900` (#9883) |
-| `MANAGED_CONFIG_ACTIVE_KEYS` | No | unset | Registry keys whose managed value applies in `active` mode (#9883) |
-| `MANAGED_CONFIG_ENVIRONMENT` | No | unset | When set, a snapshot's recorded environment must match it (#9883) |
-| `MODEL_CATALOG_API_KEY` | No | unset | Server-only key for `GET /api/v1/model-catalog`. Unset disables the catalog routes (#9842) |
-| `THEMES_PUBLIC_URL` | No | unset | Public URL of the themes host, exposed as `config.themesBaseUrl` (#9877) |
-| `ORG_UNITS_ENABLED` | No | `false` | Reads DIAL Core org units and lets users save into unit folders (#9766, #9887) |
-| `SPENDING_LIMITS_MODE` | No | `off` | Must equal DIAL Core's `spendingLimits.mode`: `off`, `shadow` or `enforce`. Any other value fails startup (#9894) |
-| `ANALYTICS_URL` | No | unset | DIAL Analytics (ADAS) base URL for `GET /api/v1/user/usage/history`. Unset turns the route off (#9928) |
-| `ANALYTICS_TIMEOUT_MS` | No | `10000` | Timeout of each ADAS call (#9928) |
-| `CONTENT_SOURCES_CONFIG` | No | unset | Server-only JSON registry of GitHub/GitLab Markdown sources. An invalid value fails startup (#9989) |
-| `CONTENT_SOURCES_CREDENTIALS` | No | unset | Secret JSON map `{"<credentialId>":"<token>"}` referenced by sources (#9989) |
-| `CONTENT_SOURCES_CACHE_TTL_MS` | No | `1800000` | Cache TTL of fetched content (#9989) |
-| `CONTENT_SOURCES_TIMEOUT_MS` | No | `10000` | Timeout of each upstream GitHub/GitLab request (#9989) |
-| `CONTENT_SOURCES_UPSTREAM_CONCURRENCY` | No | `8` | Concurrent upstream calls per `baseUrl` + `credentialId` (#10004) |
-| `CONTENT_SOURCES_UPSTREAM_QUEUE_SIZE` | No | `64` | Upstream calls that may wait for a slot; a full queue answers `429` (#10004) |
-| `CONTENT_SOURCES_PRINCIPAL_MISS_CONCURRENCY` | No | `8` | Concurrent requests per user that start upstream work (#10004) |
-| `PROJECT_CONTEXT_MAX_FILES` | No | `100` | Maximum context files per project (previously fixed) (#10008) |
-| `PROJECT_ARCHIVE_READ_MAX_BYTES` | No | `67108864` | Maximum ZIP bytes buffered per project snapshot read. `PROJECT_CONTEXT_TOTAL_MAX_BYTES` must stay at or below this value minus 1 MiB (#10008) |
-| `CSP_ALLOW_STYLE_ATTRIBUTES` | No | `false` | Allows inline `style` attributes in the enforced CSP; needed by embedded apps that bundle Monaco (e.g. the Quick Apps JSON editor) (#9820) |
-| `ONBOARDING_HINTS` | No | unset | [Prototype] JSON array for the first-visit onboarding tour (#9815) |
-| `TEXT_REFINEMENT_APPLICATION_NAME_PROMPT` | No | unset | Prompt override for refining application names (#9997) |
-| `OTEL_*` (`mcp-app-sandbox` image) | No | `OTEL_SDK_DISABLED=true` | Opt-in OpenTelemetry for the MCP Apps sandbox (#9826) |
+| `GRAFANA_TRACES_URL` | No | Unset | Grafana root URL for application and deployment try-out trace links; separate from `GRAFANA_LINK` |
+| `GRAFANA_TEMPO_DATASOURCE_UID` | No | `tempo` | Tempo datasource used by trace links |
+| `GRAFANA_ORG_ID` | No | `1` | Positive Grafana organization ID used by trace links |
+| `AUTH_KEYCLOAK1_CLIENT_ID` | No | Unset | Client ID for the second provider; enable it together with its secret and host |
+| `AUTH_KEYCLOAK1_SECRET` | No | Unset | Client secret for the second provider |
+| `AUTH_KEYCLOAK1_HOST` | No | Unset | Issuer URL for the second provider |
+| `AUTH_KEYCLOAK1_NAME` | No | `SSO` | Sign-in button label for the second provider |
+| `AUTH_KEYCLOAK1_SCOPE` | No | `openid email profile offline_access` | OAuth scopes requested by the second provider |
+| `AUTH_KEYCLOAK1_ADMIN_ROLE_NAMES` | No | `ADMIN_ROLE_NAMES`, otherwise `admin` | Admin-role names used by the second provider |
+| `AUTH_KEYCLOAK1_DIAL_ROLES_FIELD` | No | `DIAL_ROLES_FIELD`, otherwise `dial_roles` | JWT roles-field path used by the second provider |
+| `ORG_UNITS_GROUP_CLAIM` | — | — | Removed; existing assignments remain valid and the variable is ignored |
 
-##### Environment variables with changed defaults
+* [Preview] Deploy an Analytics service with the [role-keyed table access API](https://github.com/epam/ai-dial-analytics/pull/70) alongside this frontend; the old grants and row-policy endpoints are no longer used. Saved chart configuration must accept `y_field` arrays and `chart.legend`. Input token budgets and selective access export/import require Analytics `0.24` support.
+* [Preview] The Sessions source requires `/v1/settings/sessions-source`: add `SETTINGS_READ` to role mappings that list raw privileges; saving needs `SETTINGS_WRITE`. Without a stored setting, the default `sessions` binding remains in use, and the Sessions menu is hidden if that table is absent.
+* [Preview] Sessions ratings now come from enrichments carrying `rate_pos_count`, `rate_zero_count`, and `rate_neg_count`: provide one on the Sessions base table and another on `dial_usage_log`, grained by `response_id`, for span/trace feedback. Keep `comment_sample` sensitive and the counts non-sensitive; without these enrichments ratings are hidden.
+* [Preview] Run with model needs [enrichment runner #16](https://github.com/epam/ai-dial-analytics-enrichment-runner/pull/16) and [Analytics service #97](https://github.com/epam/ai-dial-analytics/pull/97) deployed together on contract `7`. Configure ingress/proxy timeouts for multi-minute requests to the admin panel and `DIAL_ANALYTICS_RUNNER_API_URL`; timed-out model calls can still be billed against the pipeline's daily budget.
+* Dynamic Client Registration needs [DIAL Core #2311](https://github.com/epam/ai-dial-core/pull/2311). Configure `toolsets.security.allowedRedirectUris` before creating a registered service: include `<admin origin>/external-service-signin`, plus Chat's callback if applicable. An empty list makes registration fail; a missing admin callback breaks panel sign-in and requires deleting and re-adding the service after fixing the list. Existing manually registered clients are unaffected.
+* Auto-router custom editors need [DIAL Core #2303](https://github.com/epam/ai-dial-core/pull/2303); router alias targets need [#2286](https://github.com/epam/ai-dial-core/pull/2286), and stored alias default headers need [#2309](https://github.com/epam/ai-dial-core/pull/2309) on every Core pod. Older versions reject these fields; entities not using them are unaffected.
+* HTTP telemetry from `@opentelemetry/instrumentation-http` now uses stable semantic conventions only; update external queries or dashboards that depend on legacy HTTP attributes. `OTEL_SEMCONV_STABILITY_OPT_IN` no longer selects legacy or duplicate HTTP output.
 
-| Variable | Old default | New default | Description |
-|---|---|---|---|
-| `CLIENT_CONFIG_APP_IDS` | `chat-ui` | `ai-dial-chat` | `chat-ui` is still accepted as a deprecated alias (#9908) |
-
-##### Removed environment variables
-
-| Variable | Reason |
-|---|---|
-| `PUBLICATION_FILTER_SOURCES` | Removed together with publication access rules (#9975) |
-
-##### New `ENABLED_UI_FEATURES` values
-
-| Value | Description |
-|---|---|
-| `show-mobile-header-full-logo` | Shows the theme's full `logo` in the mobile header instead of its `favicon` (#9921) |
-| `always-show-citation-card` | A click on a citation marker always opens the citation card (#9936) |
-
-##### Prerequisites
-
-- **Managed configuration** — needs Config Studio deployed and its runner registered in DIAL Admin. Set up the instance and reader key, then publish a revision, before changing `MANAGED_CONFIG_MODE` from `off`. See [`docs/managed-config-onboarding.md`](https://github.com/epam/ai-dial-chat/blob/1.4.0-rc.2/docs/managed-config-onboarding.md) (#9883, #9932)
-- **Usage history (`ANALYTICS_URL`)** — needs ai-dial-analytics `0.24` with `SECURITY_MODE=oidc` for the same identity providers, `logging-key` / `logging-salt` equal to DIAL Core's `loggingKey` / `loggingSalt`, and a `read` grant on `dial_usage_log` for `*` with row filter `user_hash = caller.user_hash` (#9928, #9939, #10025)
-- **`SPENDING_LIMITS_MODE`** — `shadow` / `enforce` take effect only with a DIAL Core whose usage response includes `costObject` (epam/ai-dial-core#2284) (#9894)
-
-##### Additional changes
-
-> [!NOTE]
-> Added by the release agent from the component release notes. Review and move into the sections above.
-
-- **Hidden models return 404 on their routes** — with `HIDDEN_ENTITY_TAGS` set, `GET /api/v1/models` and `GET /api/v1/model-catalog` omit tagged models and their `/{modelName}` routes answer `404`; integrations that call those routes directly must account for this (#9882).
-- **New org-unit copy endpoint** — with `ORG_UNITS_ENABLED`, users can now write straight into a unit folder through the new `POST /api/v1/catalog/:entityType/:entityId/copy-to-org-unit`; integrations managing org folders should account for this endpoint (#9887, #9954, #9987).
-- **Skill upload limits are now configurable** — set `SKILL_UPLOAD_MAX_FILES`, `SKILL_FILE_UPLOAD_MAX_BYTES` and `SKILL_UPLOAD_MAX_TOTAL_BYTES` to replace the previous fixed 100 files, 1 MiB and 16 MiB limits (#9988, #9999).
-- **Scheduled tasks now send a timezone** — create and update send local wall time with an IANA `timezone` instead of a browser-converted UTC time, so DIAL Scheduler must evaluate `timezone`; tasks saved before the upgrade open as `UTC` with unchanged run times (#9873).
-- **Publish now validates the version string** — a publish request whose version holds characters other than letters, digits and `_ . + -` gets `400`, and a taken publish path answers `409` with `code: target-exists`; integrations that publish programmatically must conform (#9856, #9917).
-- **CSP now whitelists specific inline scripts by hash** — `script-src` lists `sha256-…` sources for the inlined theme-paint and boot-prefetch scripts in both the enforced and report-only policy; operators enforcing a custom CSP should verify compatibility (#9974, #9982).
-
----
-
-#### ai-dial-chat-themes `0.23.0`
-
-- The base image moves from `nginxinc/nginx-unprivileged:1.31.7-alpine-otel` to `nginx/nginx-unprivileged:1.31.9-alpine-otel`. Update mirrored or allow-listed base image references.
-- nginx serves celebration packs under `/celebrations/`, read by DIAL Chat from `<THEMES_CONFIG_URL>/celebrations/` when Chat sets `UI_EVENT_DELIVERY_MODE=prefer-external`. Custom theme images that should supply packs must serve this path (#176).
-
-> [!NOTE]
-> Custom `config.json` files should add the new color tokens `text-control-inverted-hover`, `text-control-inverted-active`, `text-control-inverted-disabled`, `stroke-inverted-focus` (#177) and the image keys `user-profile-logo-light` / `user-profile-logo-dark` (#178). Missing keys fall back to built-in values.
-
-##### Additional changes
-
-> [!NOTE]
-> Added by the release agent from the component release notes. Review and move into the sections above.
-
-- **Unprivileged nginx image may require security/port updates** — Since nginx-unprivileged images typically run as a non-root user and listen on a different default port, review and update Kubernetes/Docker security contexts, port mappings, and capability settings to match the new image (#184).
-
----
-
-#### ai-dial-quickapps-backend `0.15.0-rc.0`
-
-##### Breaking changes
-
-| Previous configuration | Required action |
-|---|---|
-| `orchestrator.tool_discovery.enabled: true` without `service_model` (the orchestrator deployment was used as the fallback) | Add `tool_discovery.service_model` pointing at a deployment that supports structured output (`response_format` with a JSON schema); otherwise the manifest fails validation (#713) |
-| Apps with `tool_discovery.enabled: true` | `internal_tool_search` now returns at most `top_k` (10) tools and drops picks scored below `0.5`. Tune it with `tool_discovery.strategy` (#713) |
-| `deployment-tool` with `system_prompt` set (accepted but never sent) | The prompt is now sent as a `system` message. If the target is another Quick App, it answers HTTP 400 unless its operator sets `ALLOW_OVERRIDE_SYSTEM_MESSAGE=true` (#731) |
-| `system_prompt.type: "dial"` on the orchestrator (accepted but never loaded) | The prompt is now loaded from DIAL (`prompts/<bucket>/<path>`) on every request; a missing or empty prompt fails the request (#731) |
-
-##### New environment variables
+This release adds an optional security flag and retires two variables that never had an effect. Next.js now buffers request bodies up to 67 MiB per request so boundary-size asset imports reach the 66 MiB server-action limit — allow for the memory cost of concurrent large imports when sizing the admin service. See the [infrastructure changelog](https://github.com/epam/ai-dial-admin-frontend/blob/0.24.0-rc.2/docs/INFRA-CHANGELOG.md#0240) for details.
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `BACKGROUND_HOOKS_MAX_CONCURRENT` | No | `50` | Maximum `execution: background` hooks running at once per process (#769) |
-| `BACKGROUND_HOOKS_WARN_THRESHOLD` | No | `40` | Number of running background hooks above which a warning is logged. Must be lower than `BACKGROUND_HOOKS_MAX_CONCURRENT`, otherwise the service does not start (#769) |
-| `BACKGROUND_HOOKS_RESPONSE_HOLD_SECONDS` | No | `3.0` | Longest time the response stays open after a turn for background hooks (#769) |
-| `BACKGROUND_HOOKS_SHUTDOWN_GRACE_SECONDS` | No | `30.0` | How long shutdown waits for running background hooks. Keep it below the pod's `terminationGracePeriodSeconds` (#769) |
-| `DEFAULT_INITIALIZATION_ISSUES_LEVEL` | No | `warning` | Lowest level shown in the *Initialization issues* stage: `warning`, `error` or `critical` (#747) |
-| `PROJECT_INSTRUCTIONS_MAX_CHARS` | No | `32000` | [Preview] Maximum characters of `PROJECT.md` added to the system prompt in a project chat (#726) |
+| `CSP_MODE` | No | report-only | Set to `enforce` to send the policy as `Content-Security-Policy`; under `enforce`, application or router editor URLs on plain `http:` origins no longer load in the `Parameters` tab iframe |
+| `ALLOWED_IFRAME_ORIGINS` | — | — | Removed — no longer read, since it fed a policy that was never sent; remove it from deployment values |
+| `ALLOWED_IMAGE_ORIGINS` | — | — | Removed — no longer read, since it fed a policy that was never sent; remove it from deployment values |
 
-##### Behavioral changes
+> [!IMPORTANT]
+> `POLICIES_ENABLED` is no longer read: the [Preview] Policy Assignments page now appears in the Governance menu on every instance, and the Policies page is removed. To keep it hidden, add `PlatformPolicyAssignments` to `DISABLE_MENU_ITEMS`. See the [infrastructure changelog](https://github.com/epam/ai-dial-admin-frontend/blob/0.24.0-rc.3/docs/INFRA-CHANGELOG.md#0240) for details.
 
-- **Tool-call result offload is GA and on by default** — a tool response of `TOOL_CALL_RESULT_OFFLOAD__SIZE_THRESHOLD` (40 000) bytes or more is saved to a DIAL file in the app's appdata. Opt out with `TOOL_CALL_RESULT_OFFLOAD__ENABLED_BY_DEFAULT=false` or per app with `features.tool_call_result_offload.enabled: false` (#772)
-- **Deployment parameters follow DIAL Core `features`** — `temperature` and `reasoning_effort` are removed from requests when the target deployment's Core `features` mark them as unsupported (#762)
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `EVAL_SCHEDULER_ENABLED` [Preview] | No | `false` | Shows the `Schedule` tab on the test suite page; requires `DIAL_EVAL_API_URL`, and the evaluation backend has no scheduler toggle of its own |
+| `POLICIES_ENABLED` | — | — | Removed — no longer read; Policy Assignments is always shown, so remove it from deployment values and use `DISABLE_MENU_ITEMS` to hide the page |
 
-##### Schema changes
+No environment variables change in this release.
 
-| Change | Location | Notes |
-|---|---|---|
-| Added `tool_call_result_offload` | `features` | Replaces `features.dial_files.tool_call_result_offload`; the old location is **deprecated** but still honored (#772) |
-| Added `initialization_issues.level` | `features` | `warning` \| `error` \| `critical`; defaults to `DEFAULT_INITIALIZATION_ISSUES_LEVEL` (#747) |
-| Added `strategy` | `orchestrator.tool_discovery` | `plain` (default), `window` or `hierarchy`, each with `top_k` and `score_threshold`. `service_model` is required when `enabled` is `true` (#713) |
-| Added `execution` | hooks (`ToolCallHookConfig`) | `blocking` (default) \| `background`; `background` only for `on_completion` (#769) |
-| Added `propagate_form_schema_to_choice`, `propagate_form_value_to_content` | `deployment-tool`, `dial-deployment-simple`, `dial-app` toolset | (#756) |
-| `path` marked `dial:resource` | `DialSystemPromptConfig` | Format `prompts/<bucket>/<path>` (#731) |
-| `default` moved | tool parameter schemas | From the configurable-parameter base to the JSON Schema parameter types (`simple`, `object`, `array`); const parameters no longer declare it (#767) |
+* [Preview] The `Analytics secured` switch needs [DIAL Core #2430](https://github.com/epam/ai-dial-core/pull/2430) on every Core pod before anyone turns it on, and saving it on an alias also needs [#2453](https://github.com/epam/ai-dial-core/pull/2453). An older Core cannot read a stored application or toolset that carries the flag, and the console does not check the Core version; resources whose switch is never touched are unaffected.
 
-##### Projects [Preview]
+> [!IMPORTANT]
+> `POLICIES_ENABLED` is no longer read: the [Preview] Policy Assignments and Inference Packages pages appear in the Governance menu on every instance, and the Policies page is removed. To keep them hidden, add `PlatformPolicyAssignments` and `PlatformInferencePackages` to `DISABLE_MENU_ITEMS`. Several [Preview] Analytics features and the new DIAL Core fields need matching backend versions before they are used — see the requirements below.
 
-Projects work only with `ENABLE_PREVIEW_FEATURES=true`. The app needs resource dependencies on `projects/{current-user}/` (`READ` and `WRITE`) approved in the Admin UI under Resource Dependencies; without them project chats fail with 403 `project_access_denied`. See [CONFIGURATION.md — Projects](https://github.com/epam/ai-dial-quickapps-backend/blob/0.15.0-rc.0/CONFIGURATION.md#projects) (#723, #726, #727, #738).
+No `0.24.0` upgrade guide is present at this tag. Review the [infrastructure changelog](https://github.com/epam/ai-dial-admin-frontend/blob/0.24.0/docs/INFRA-CHANGELOG.md#0240) and the requirements below before upgrading.
 
-##### Additional changes
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `CSP_MODE` | No | report-only | Set to `enforce` to send the policy as `Content-Security-Policy`; any other value keeps it report-only |
+| `GRAFANA_TRACES_URL` | No | Unset | Grafana root URL for application and deployment try-out trace links; separate from `GRAFANA_LINK` |
+| `GRAFANA_TEMPO_DATASOURCE_UID` | No | `tempo` | Tempo datasource used by trace links |
+| `GRAFANA_ORG_ID` | No | `1` | Positive Grafana organization ID used by trace links |
+| `AUTH_KEYCLOAK1_CLIENT_ID` | No | Unset | Client ID for the second provider; enable it together with its secret and host |
+| `AUTH_KEYCLOAK1_SECRET` | No | Unset | Client secret for the second provider |
+| `AUTH_KEYCLOAK1_HOST` | No | Unset | Issuer URL for the second provider |
+| `AUTH_KEYCLOAK1_NAME` | No | `SSO` | Sign-in button label for the second provider |
+| `AUTH_KEYCLOAK1_SCOPE` | No | `openid email profile offline_access` | OAuth scopes requested by the second provider |
+| `AUTH_KEYCLOAK1_ADMIN_ROLE_NAMES` | No | `ADMIN_ROLE_NAMES`, otherwise `admin` | Admin-role names used by the second provider |
+| `AUTH_KEYCLOAK1_DIAL_ROLES_FIELD` | No | `DIAL_ROLES_FIELD`, otherwise `dial_roles` | JWT roles-field path used by the second provider |
+| `EVAL_SCHEDULER_ENABLED` [Preview] | No | `false` | Shows the `Schedule` tab on the test suite page; requires `DIAL_EVAL_API_URL`, and the evaluation backend has no scheduler toggle of its own |
+| `POLICIES_ENABLED` | — | — | Removed — Policy Assignments is always shown; use `DISABLE_MENU_ITEMS` to hide it |
+| `ALLOWED_IFRAME_ORIGINS` | — | — | Removed — fed a policy that was never sent, so it had no effect; remove it from deployment values |
+| `ALLOWED_IMAGE_ORIGINS` | — | — | Removed — fed a policy that was never sent, so it had no effect; remove it from deployment values |
 
-> [!NOTE]
-> Added by the release agent from the component release notes. Review and move into the sections above.
-
-- **Discovered tools persist across turns** — With `tool_discovery.enabled: true`, discovered tool names are kept in `custom_content.state["discovered_tools"]`, and a call to a deferred tool that hasn't been discovered is rejected; conversations started before the upgrade may hit one such rejection before the model re-runs the search (#755).
-- **Tool search response format changed** — `internal_tool_search` now gives the model tool names only (`["name", ...]`) instead of `{name, description}` objects, which may break clients expecting the previous format (#713).
-- **"Deployment parameters" warning removed from monitoring** — The orchestrator no longer shows a *Deployment parameters* warning in the *Initialization issues* stage for an unsupported `reasoning_effort`; it's now only logged, so update any dashboards or alerts that relied on that warning (#763).
-- **Tool-call result offload requires file tools** — Offload needs the `read_lines` and `search` file tools; without either it is disabled and an initialization issue is raised, so verify apps expose both tools if offload is expected to work (#772).
-- **File-path and permission handling changes affect all chats** — `projects/` paths are now reserved for DIAL project resources instead of home-relative files, and file-tool `403` responses use permission-error fallback instead of invalid-parameter retry guidance; this applies to every chat, not just project chats, even though existing permissions are unchanged (#726, #727).
-- **Set `required: false` on project resource dependencies** — When declaring `resourceDependencies` for project chats in DIAL Core, use `required: false` so missing consent doesn't block ordinary chats; marking them `required: true` can cause Core to reject ordinary chats when consent is missing (#726, #727).
+* Next.js 16 buffers request bodies up to 67 MiB per request so boundary-size asset imports reach the 66 MiB server-action limit — allow for the memory cost of concurrent large imports when sizing the admin service
+* Under `CSP_MODE=enforce`, application or router editor URLs on plain `http:` origins no longer load in the `Parameters` tab iframe; `https:` origins are unaffected
+* Auto-router custom editors need [DIAL Core #2303](https://github.com/epam/ai-dial-core/pull/2303); router alias targets need [#2286](https://github.com/epam/ai-dial-core/pull/2286), and stored alias default headers need [#2309](https://github.com/epam/ai-dial-core/pull/2309) on every Core pod. Older versions reject these fields; entities not using them are unaffected
+* [Preview] The `Analytics secured` switch needs [DIAL Core #2430](https://github.com/epam/ai-dial-core/pull/2430) on every Core pod before anyone turns it on, and saving it on an alias also needs [#2453](https://github.com/epam/ai-dial-core/pull/2453). An older Core cannot read a stored application or toolset that carries the flag, and the console does not check the Core version; resources whose switch is never touched are unaffected
+* [Preview] Saved chart configuration in the Analytics service must accept `y_field` arrays and `chart.legend`; input token budgets and selective access export/import require Analytics `0.24` support
+* [Preview] The Sessions source requires `/v1/settings/sessions-source`: add `SETTINGS_READ` to role mappings that list raw privileges; saving needs `SETTINGS_WRITE`. Without a stored setting, the default `sessions` binding remains in use, and the Sessions menu is hidden if that table is absent
+* [Preview] Sessions ratings now come from enrichments carrying `rate_pos_count`, `rate_zero_count`, and `rate_neg_count`: provide one on the Sessions base table and another on `dial_usage_log`, grained by `response_id`, for span/trace feedback. Keep `comment_sample` sensitive and the counts non-sensitive; without these enrichments ratings are hidden
+* [Preview] Run with model needs [enrichment runner #16](https://github.com/epam/ai-dial-analytics-enrichment-runner/pull/16) and [Analytics service #97](https://github.com/epam/ai-dial-analytics/pull/97) deployed together on contract `7` — a mismatched pair stalls all enrichment work. Configure ingress/proxy timeouts for multi-minute requests to the admin panel and `DIAL_ANALYTICS_RUNNER_API_URL`; timed-out model calls can still be billed against the pipeline's daily budget
 
 ---
 
-#### ai-dial-quickapps-frontend `0.5.0-rc.0`
-
-- The editor is built against the `@epam/ai-dial-*` `1.4.0-rc.1` libraries; deploy it with `ai-dial-chat` / `ai-dial-chat-bff` from the `1.4` line (#359).
-- If the Quick Apps JSON editor is embedded in DIAL Chat with an enforced CSP, set `CSP_ALLOW_STYLE_ATTRIBUTES=true` on ai-dial-chat.
-
-No environment variable or image changes.
-
----
-
-#### ai-dial-analytics `0.24.0-rc.0`
+#### ai-dial-analytics `0.24.0`
 
 This release includes **critical changes**. Please review the [upgrade guide](https://github.com/epam/ai-dial-analytics/blob/0.24.0-rc.0/docs/release-0.24-upgrade.md) before proceeding.
 
@@ -481,7 +301,7 @@ Upgrade together with Enrichment Runner 0.24 and ai-dial-admin-frontend 0.24: th
 
 ---
 
-#### ai-dial-analytics-enrichment-runner `0.24.0-rc.0`
+#### ai-dial-analytics-enrichment-runner `0.24.0`
 
 This release includes changes that need operator action. Please review the [upgrade guide](https://github.com/epam/ai-dial-analytics-enrichment-runner/blob/0.24.0-rc.0/docs/release-0.24-upgrade.md) before proceeding.
 
@@ -496,7 +316,7 @@ Upgrade together with ADAS 0.24 (contract `4` → `7`): scale the runner to 0, d
 
 ---
 
-#### ai-dial-analytics-mcp `0.24.0-rc.0`
+#### ai-dial-analytics-mcp `0.24.0`
 
 > [!IMPORTANT]
 > **New component.** An MCP server (`adas-mcp`) that exposes the ADAS REST API as `adas_*` MCP tools over streamable HTTP; read-only by default. It backs the AI Query Helper in the Admin analytics UI. See the [README](https://github.com/epam/ai-dial-analytics-mcp/blob/0.24.0-rc.0/README.md) and the [deployment guide](https://github.com/epam/ai-dial-analytics-mcp/blob/0.24.0-rc.0/docs/deployment-guide.md).
@@ -515,72 +335,440 @@ Upgrade together with ADAS 0.24 (contract `4` → `7`): scale the runner to 0, d
 
 ---
 
-#### ai-dial-scheduler `0.4.0-rc.0`
+#### ai-dial-chat `1.4.0`
 
-> [!IMPORTANT]
-> **New component in the DIAL release.** A scheduling service that runs DIAL applications and HTTP targets on cron and date triggers, as the user who created the schedule; exposes a REST API and an MCP endpoint. One image, `epam/ai-dial-scheduler`, runs as three services selected by `SERVICE`: `migrations`, `api` (port `5000`) and `worker`. See the [README](https://github.com/epam/ai-dial-scheduler/blob/0.4.0-rc.0/README.md) and the [deployment guide](https://github.com/epam/ai-dial-scheduler/blob/0.4.0-rc.0/documentation/deployment/deployment.md).
+### New environment variables
 
-> [!IMPORTANT]
-> **Image moved from a private to a public registry.** Starting with `0.4.0`, the image is published publicly as `epam/ai-dial-scheduler` (Docker Hub) and `ghcr.io/epam/ai-dial-scheduler`. Up to `0.3.1` it was available only from a private internal registry, which no longer receives new versions. Existing installations must update `image.repository`, not only `image.tag`; the pull secret for the private registry is no longer needed.
+| Variable | Default | Description |
+| --- | --- | --- |
+| `ONBOARDING_HINTS` | `[]` | JSON array `[{ "id", "target", "title", "description"? }]` feeding the onboarding tour, exposed as `config.onboardingHints`; `target` is one of the anchors in `docs/onboarding-anchors.md`. Entries with an invalid or duplicate id, an unknown target or a blank title are dropped with a warning, and a malformed value means no tour — boot never fails. A new or renamed id is shown again. |
+| `THEMES_PUBLIC_URL` | unset | Public URL of the themes host, as absolute deployment `icon_url` values name it (e.g. `https://themes.example.com`). Exposed without a trailing slash as `config.themesBaseUrl`, so the chat loads those icons through `/api/themes/icon`; unset leaves the field out and absolute icon URLs load as listed. `THEMES_CONFIG_URL` is never sent to the client. |
 
-- **Dependencies:** PostgreSQL. In DIAL: create an app API key with a role that can access `dial_scheduler`, import `scheduler-app-definition.json` as an application, grant admin consent for the `dial-native` external service. Users must enable offline credentials in DIAL Chat before creating schedules.
-- **Worker:** run exactly one replica with the `Recreate` strategy — extra workers run jobs twice.
+### Behavioral changes
 
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `SERVICE` | Yes | unset | `migrations`, `api` or `worker` |
-| `DIAL_URL` | Yes | unset | DIAL Core base URL; also the default target URL for `chat_completion` / `responses` schedules (#30) |
-| `DIAL_API_KEY` | Yes | unset | The scheduler app's API key |
-| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` | `DB_USER`: Yes | `localhost` / `5432` / `app` / `app` | PostgreSQL connection |
-| `DB_AUTH_MODE` | No | `password` | `password`, `connection-string`, `gcp_iam`, `azure_entra` or `aws_iam`; selects which credential variables are required |
-| `DB_PASSWORD` | For `password` mode | unset | Database password |
-| `RUN_MIGRATIONS_ON_START` | No | `false` | `api` / `worker` run `alembic upgrade head` at boot instead of a separate `migrations` job |
-| `SCHEDULER_APP_ID` | No | `dial_scheduler` | DIAL application id used for the on-behalf-of credentials request |
-| `PORT` | No | `5000` | API port |
-| `MCP_ENABLED` / `MCP_PATH` | No | `true` / `/mcp` | API MCP endpoint |
+> [!NOTE]
+> Everything below takes effect on upgrade without any configuration change.
 
-##### Changes since 0.3.1
+- **Hidden models leave the model routes** — with `HIDDEN_ENTITY_TAGS` set, `GET /api/v1/models` and `GET /api/v1/model-catalog` omit tagged models and their `/{modelName}` routes answer `404`; `/api/v1/deployments` still lists them with `isHidden: true`. (#9882)
+- **Hashed assets are cached as immutable** — files under `/assets/`, including the overlay sandbox's, are served `Cache-Control: public, max-age=31536000, immutable`; HTML stays `no-store`. (#9877)
 
-- **Database migration** — Alembic `c8d6f7a9b0e1` adds `schedules.timezone VARCHAR(64) NOT NULL DEFAULT 'UTC'` (additive). Run the `migrations` service, or set `RUN_MIGRATIONS_ON_START`, before starting API and worker (#25)
-- **Outbound headers** — every outbound request sends `User-Agent: ai-dial-scheduler/<version>`; `chat_completion` runs with `create_conversation: true` also send `X-CONVERSATION-ID` (#28)
+### New environment variables
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `SPENDING_LIMITS_MODE` | `off` | DIAL Core's `spendingLimits.mode`, which DIAL Core does not report — set it to the value DIAL Core runs: `off`, `shadow` or `enforce`; any other value fails boot. Exposed as `config.spendingLimitsMode`. `off` leaves the Usage page, usage banner and usage dial as before. The chat treats `shadow`/`enforce` as `off` while the usage response carries no `costObject` (DIAL Core with spending limits off, or one that does not report it yet). |
+
+Deltas below are relative to **1.3.7**, the last published stable release.
+
+### New environment variables
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `MANAGED_CONFIG_MODE` | `off` | `off` reads nothing and behaves as before; `shadow` reads, verifies and compares Config Studio snapshots without changing any response; `active` applies the keys in `MANAGED_CONFIG_ACTIVE_KEYS`. Setting `off` is the rollback. |
+| `MANAGED_CONFIG_INSTANCES` | unset | Required unless the mode is `off`. Comma-separated `appId=instanceId` pairs naming the Config Studio instance each served identifier reads, e.g. `ai-dial-chat=chat-dev`; each `appId` must be listed in `CLIENT_CONFIG_APP_IDS`; at most 16. |
+| `MANAGED_CONFIG_API_KEY` | unset | Required unless the mode is `off`. Server-only DIAL Core key for `GET /v1/deployments/<instance>/route/v1/published`; give it a dedicated role listed in the instance's `userRoles` and `readerRoles`. |
+| `MANAGED_CONFIG_MAX_STALENESS_SECONDS` | none | Required unless the mode is `off`. How long a verified snapshot stays usable; past it, managed values fall back to the environment or the registry default and managed features are `false`. From 3 × `MANAGED_CONFIG_REFRESH_INTERVAL_SECONDS` to `86400`. |
+| `MANAGED_CONFIG_REFRESH_INTERVAL_SECONDS` | `60` | Seconds between snapshot reads of each instance (15–3600); failures back off up to five intervals. |
+| `MANAGED_CONFIG_CLIENT_REFRESH_SECONDS` | `120` | How often a visible tab refreshes client config in `active` mode (30–900). |
+| `MANAGED_CONFIG_ACTIVE_KEYS` | none | Comma-separated managed keys applied in `active` mode; a key the current schema does not manage fails startup, and the four `ui.celebrationDelivery.*` keys are listed together. An explicit environment variable still wins over a managed value. |
+| `MANAGED_CONFIG_ENVIRONMENT` | unset | When set, a snapshot recorded for a different environment is rejected. |
+| `ANALYTICS_URL` | unset | DIAL Analytics (ADAS) base URL for `GET /api/v1/user/usage/history`, which forwards the caller's own token. Unset answers `not_configured`; an empty value fails startup. Needs ADAS `0.24` or later running `SECURITY_MODE=oidc` with a row policy on `dial_usage_log`. |
+| `ANALYTICS_TIMEOUT_MS` | `10000` | Timeout of each DIAL Analytics call (minimum `1000`); calls are not retried. |
+| `CONTENT_SOURCES_CONFIG` | unset (no sources) | Server-only JSON registry of GitHub/GitLab Markdown sources served through `/api/v1/content-sources/:sourceId`; unset answers 404 for every id, and an invalid value fails startup. |
+| `CONTENT_SOURCES_CREDENTIALS` | unset | Secret JSON map `{"<credentialId>":"<token>"}` referenced by the sources; never logged or sent to the browser. |
+| `CONTENT_SOURCES_CACHE_TTL_MS` | `1800000` | Freshness of cached listings, documents, assets and dates; a stale entry is served when its refresh fails. |
+| `CONTENT_SOURCES_TIMEOUT_MS` | `10000` | Deadline of each upstream request, and the longest it waits for a slot before answering 503. |
+| `CONTENT_SOURCES_UPSTREAM_CONCURRENCY` | `8` | Concurrent upstream calls per source `baseUrl` + `credentialId` (1–64); fresh cache hits never take a slot. |
+| `CONTENT_SOURCES_UPSTREAM_QUEUE_SIZE` | `64` | Upstream calls that may wait for a slot (0–1024); a full queue answers 429. |
+| `CONTENT_SOURCES_PRINCIPAL_MISS_CONCURRENCY` | `8` | Concurrent requests per user that start upstream work (1–64); more answer 429. |
+| `PROJECT_CONTEXT_MAX_FILES` | `100` | Maximum context files of a project after create or edit, retained files included; exposed as `config.projectContextMaxFiles`, and more returns `400 too-many-files`. |
+| `PROJECT_ARCHIVE_READ_MAX_BYTES` | `67108864` | Maximum ZIP bytes read per project snapshot. `PROJECT_CONTEXT_TOTAL_MAX_BYTES` may now go up to this value minus 1 MiB instead of the fixed `66060288`; keep DIAL Core's `complexResource.types.projects` quotas in step. |
+| `TEXT_REFINEMENT_APPLICATION_NAME_PROMPT` | built-in | Replaces the instruction for refining an application name. |
+
+### Deprecated environment variables
+
+> [!CAUTION]
+> Still works, but will be removed in future versions.
+
+| Variable | Replacement | Description |
+| --- | --- | --- |
+| `chat-ui` in `CLIENT_CONFIG_APP_IDS` | `ai-dial-chat` | Chat's application identifier is now `ai-dial-chat`. `chat-ui` is accepted as its alias here, in `MANAGED_CONFIG_INSTANCES` and in `?appId=`; both spellings return `"appId": "ai-dial-chat"`, and mapping both in `MANAGED_CONFIG_INSTANCES` fails startup as a duplicate. |
+
+### Removed environment variables
+
+| Variable | Reason |
+| --- | --- |
+| `PUBLICATION_FILTER_SOURCES` | Publication access rules are removed, with `config.publicationFilterSources`; a deployment that still sets the variable has it ignored. (#9975) |
+
+### New feature flags
+
+No feature entry is added to the config registry. The `show-mobile-header-full-logo` and `always-show-citation-card` values are added to `ENABLED_UI_FEATURES`. (#9921, #9936)
+
+### Behavioral changes
+
+> [!NOTE]
+> Everything below takes effect on upgrade without any configuration change.
+
+- **Publication access rules are gone** — the panels no longer show them, publication requests omit `rules` so DIAL Core keeps a folder's stored rules, `GET /api/v1/publish/rules` no longer exists and a publish body with `rules` gets 400. (#9975)
+- **No folder creation under Organization** — the Publish and Save panels no longer offer Create new folder, Add child or Add sibling under the Organization root, whatever `ORG_UNITS_ENABLED` says. (`f0b8bdf67`)
+- **`ORG_UNITS_ENABLED` covers more** — with it on, Save and Publish disable folders the user lacks unit rights for and write straight into a unit folder through the new `POST /api/v1/catalog/:entityType/:entityId/copy-to-org-unit` when the user may, and every public-folder list, the File Manager's Organization tab included, shows only the org-unit tree. (#9887, #9954, #9987)
+- **The skill editor follows the configured limits** — `SKILL_UPLOAD_MAX_FILES`, `SKILL_FILE_UPLOAD_MAX_BYTES` and `SKILL_UPLOAD_MAX_TOTAL_BYTES` reach the browser as `config.skillUploadMaxFiles`, `skillFileUploadMaxBytes` and `skillUploadMaxTotalBytes`, replacing the fixed 100 files, 1 MiB and 16 MiB. (#9988, #9999)
+- **Onboarding hints default to the home page** — an `ONBOARDING_HINTS` entry without `pages` shows only on home (new chat and conversations); a hint aimed at another page needs e.g. `"pages": ["catalog"]`. (#9933)
+- **Scheduled tasks carry a time zone** — create and update send local wall time with an IANA `timezone` instead of a browser-converted UTC time, so DIAL Scheduler must evaluate `timezone`; tasks saved earlier open as `UTC` with unchanged run times. (#9873)
+- **Publish validates the version** — a publish request whose version holds characters other than letters, digits and `_ . + -` gets 400, and a taken publish path answers `409` with `code: target-exists`. (#9856, #9917)
+- **Responses are compressed** — JSON API responses of 1 KB and more are sent with Brotli, gzip or deflate as `Accept-Encoding` allows, and the frontend's assets are served from precompressed `.br`/`.gz` copies with `Vary: Accept-Encoding`. (#10006, #10007)
+- **The app shell allows its inline head scripts by hash** — `script-src` lists `'sha256-…'` sources for the inlined theme-paint and boot-prefetch scripts in both the enforced and the report-only policy; no `'unsafe-inline'` is added. (#9974, #9982)
+- **An empty `PORT` or `API_PREFIX` fails startup** — `PORT=`, `API_PREFIX=` or a malformed prefix now fail validation instead of falling back to `5000` or `api`; unset variables keep their defaults. (#9944)
 
 ---
 
-#### ai-dial-openapi-to-mcp `0.3.0-rc.0`
+#### ai-dial-quickapps-backend `0.15.1`
 
-##### New environment variables
+### Behavioral changes
 
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `PATH_PARAMS_ALLOW_RESERVED` | No | `false` | `true` keeps `/` unencoded in every path parameter; otherwise only parameters marked `x-mcp-allow-reserved: true` / `allowReserved: true` keep it (#26, #29) |
-| `MCP_VALIDATE_OUTPUT` | No | `true` | `false` turns off validation of JSON tool results against spec-derived output schemas; per-operation `x-mcp: {validateOutput: ...}` overrides it (#27) |
+> [!NOTE]
+> These apply on upgrade to apps with `orchestrator.tool_discovery.enabled: true`; apps without tool discovery are unaffected.
+>
+> - **`service_model` is required.** A `tool_discovery` block with `enabled: true` and no `service_model` now fails config validation, so every request to that app fails until it is added. The deployment must support structured output (`response_format` with a JSON schema); if it rejects the routing call, tool search finds nothing and shows a warning in its stage (#713).
+> - **Tool search returns fewer, scored results.** Even with the default `plain` strategy, `internal_tool_search` now returns at most 10 tools, drops picks scored below `0.5`, and gives the model tool names only (`["name", ...]`) instead of `{name, description}` objects (#713).
+> - **Discovered tools persist across turns.** Their names are kept in `custom_content.state["discovered_tools"]` (hidden from the model). A call to a deferred tool that has not been discovered is rejected, so conversations started before the upgrade may see one such rejection before the model re-runs the search (#755).
+
+### Behavioral changes
+
+> [!NOTE]
+> These apply on upgrade with no config change (#763):
+>
+> - **Feature-disabled parameters are dropped for deployment tools too.** The orchestrator already dropped an unlisted `reasoning_effort`; it now also drops a disabled `temperature`, and deployment tools apply both rules. A `deployment-tool` that sets `temperature` or `reasoning_effort` makes one extra (cached) DIAL Core metadata call per target to read its features; if that call fails, parameters are sent unchanged.
+> - **No more *Deployment parameters* warning in the *Initialization issues* stage.** An unsupported `reasoning_effort` on the orchestrator is now only logged, like every other dropped parameter.
+
+### New environment variables
+
+| Variable | Default | Description | Required |
+|----------|---------|-------------|----------|
+| `BACKGROUND_HOOKS_MAX_CONCURRENT` | `50` | Maximum `execution: background` hooks running at once in one process (`> 0`). A hook over the limit is rejected, logged at ERROR and shown as a failed stage. | No |
+| `BACKGROUND_HOOKS_WARN_THRESHOLD` | `40` | Running background hooks above which each newly started hook is logged with a warning (`≥ 0`, less than `BACKGROUND_HOOKS_MAX_CONCURRENT`). | No |
+| `BACKGROUND_HOOKS_RESPONSE_HOLD_SECONDS` | `3.0` | At most how long the response stays open so background calls can reach DIAL Core before the response closes (`≥ 0`). Fast hooks end the wait early. | No |
+| `BACKGROUND_HOOKS_SHUTDOWN_GRACE_SECONDS` | `30.0` | How long shutdown waits for running background hooks before cancelling them (`≥ 0`). Keep it below the pod's termination grace period. | No |
+| `DEFAULT_INITIALIZATION_ISSUES_LEVEL` | `warning` | Deployment-wide lowest level shown in the *Initialization issues* stage (`warning`, `error`, `critical`; case-insensitive). Apps override it with `features.initialization_issues.level`. | No |
+| `PROJECT_INSTRUCTIONS_MAX_CHARS` | `32000` | Maximum length, in characters, of the `PROJECT.md` body added to a project chat's system prompt (`> 0`); longer bodies are truncated with a note. Applies only with preview features enabled. | No |
+
+### Behavioral changes
+
+> [!NOTE]
+> These changes apply on upgrade. Project workspace support requires `ENABLE_PREVIEW_FEATURES=true` and a valid `x-project-id` request header.
+>
+> - **Tool-call result offload is on without preview.** Non-excluded responses at or above 40,000 bytes are offloaded by default, even when `features` is omitted or `null`. Offload needs the `read_lines` and `search` file tools; without either it is disabled with an initialization issue. Set `TOOL_CALL_RESULT_OFFLOAD__ENABLED_BY_DEFAULT=false` for the deployment default, or `features.tool_call_result_offload.enabled: false` per app (#772).
+> - **Configured system prompts now take effect.** An unavailable or empty orchestrator `dial` prompt fails the request; an unavailable tool-level prompt is reported and the tool runs without it. Deployment tools now send their `custom` prompts too. A nested QuickApp receiving a system prompt rejects it with `400` unless its operator sets `ALLOW_OVERRIDE_SYSTEM_MESSAGE=true` (#731).
+> - **Cosmetic skill validation warnings disappear.** Name/description/compatibility limits and repaired YAML no longer produce warnings in chats or `/skills/validate`; structural errors still reject a skill. The default initialization display threshold remains `warning` (#747).
+> - **File-path and permission handling changes apply to all chats.** `projects/` paths are reserved for DIAL project resources rather than home-relative files; project URLs cannot be accessed without a matching project context. File-tool `403` responses use permission-error fallback instead of invalid-parameter retry guidance; existing permissions are unchanged (#726, #727).
+
+### DIAL Configuration changes
+
+> [!IMPORTANT]
+> [Preview] **Only deployments opting into project chats need project-specific DIAL Core configuration.** Project support requires `ENABLE_PREVIEW_FEATURES=true` and a valid `x-project-id` header; ordinary chats need no project-specific setup. The [Core resource-dependency epic](https://github.com/epam/ai-dial-core/issues/1930) is still open, and the QuickApps example contains unconfirmed `kind` placeholders, not ready-to-apply configuration.
+>
+> **Project setup once Core support is available** (#726):
+>
+> 1. **Add** `resourceDependencies` to the QuickApps application's definition in DIAL Core, using Core's released record format for project read/write access.
+> 2. **Approve** the declaration as an administrator before using project chats. The phase-1 target covers the user's own projects; shared projects are not covered.
+>
+> Use `required: false` to avoid requiring project consent for ordinary chats. Marking the dependencies `required: true` can cause Core to reject ordinary chats when consent is missing. Routing a project URL does not make downstream deployments or the code interpreter able to read it; MCP project-file grants remain unverified (#726, #727).
+
+### Schema deprecations
+
+> [!CAUTION]
+> The legacy offload block remains accepted, but will be removed in a future version. It is honored only when the replacement is not explicitly set; using the legacy block logs a warning (#772).
+
+| Legacy key | Replacement | Affected config model |
+|------------|-------------|-----------------------|
+| `features.dial_files.tool_call_result_offload` | `features.tool_call_result_offload` | `DialFilesConfig` → `Features` |
+
+### Behavioral changes
+
+> [!NOTE]
+> - **Representation tooling is on by default.** This applies on upgrade with no config change. Apps that omit `features.representation_tooling` now give the model the `internal_representation_add_attachment` tool. Set `features.representation_tooling.add_attachment: false`, or the section to `null`, to keep the previous behavior (#789).
+
+---
+
+#### ai-dial-quickapps-frontend `0.5.0`
+
+### Behavioral changes
+
+> [!NOTE]
+> After redeploying, the editor uses a higher fallback maximum for attachments.
+
+- **Attachment maximum** — default to 10 instead of 1 when enabling attachments with no maximum or loading an app with attachment types and no valid maximum; existing valid maximums are preserved (Issue #353, #354) (#355)
+
+---
+
+#### ai-dial-admin-backend `0.24.0`
+
+> [!CAUTION]
+> This release includes high-priority changes. Please review the [full upgrade guide](https://github.com/epam/ai-dial-admin-backend/blob/0.24.0/docs/admin-backend-decommission.md) before proceeding.
+
+##### Breaking changes
+
+**AIDIAL Admin Panel Backend is being decommissioned; 0.24.0 is the final release**
+
+`0.24.0` will be the last release of AIDIAL Admin Panel Backend. Please review the [decommissioning runbook](https://github.com/epam/ai-dial-admin-backend/blob/0.24.0/docs/admin-backend-decommission.md) to migrate to DIAL Core-managed configuration.
+
+| Previous configuration | Required action |
+|---|---|
+| Running ai-dial-admin-backend as the configuration management component | Follow the decommissioning runbook to migrate configuration management to DIAL Core before/after upgrading to 0.24.0, since no further releases of this component will be made |
+
+---
+
+#### ai-dial-chat-themes `0.23.0`
+
+##### Breaking changes
+
+**Base image switched from nginx to nginx-unprivileged**
+
+The container's base image was changed to nginx/nginx-unprivileged (non-root nginx image), which typically changes default listening port and runtime user/permissions compared to the standard nginx image. Operators relying on port 80 or root-level nginx config may need to adjust Helm values, security context, or port mappings. (#184)
+
+| Previous configuration | Required action |
+|---|---|
+| Deployment configured for standard nginx image (root user, port 80) | Update deployment/Helm values and ingress/service port mappings to match nginx-unprivileged's non-root user and non-privileged port, and verify any volume mount permissions |
+
+**Base image changed to nginx-unprivileged (duplicate entries confirming the switch)**
+
+Multiple changelog entries confirm the base image was changed/upgraded to nginx/nginx-unprivileged, reinforcing the operator-facing impact of running as a non-root nginx process.
+
+| Previous configuration | Required action |
+|---|---|
+| Running standard nginx-based image | Validate container security context, file permissions, and port configuration against nginx-unprivileged requirements |
+
+---
+
+#### ai-dial-core `0.51.0-rc.7`
+
+##### Breaking changes
+
+**Built-in org unit roles lose visibility of units below their assigned unit**
+
+The built-in roles no longer show the units below the one they are assigned at; a role from orgUnitRoles that grants read org-units/** shows them (#2306).
+
+| Previous configuration | Required action |
+|---|---|
+| Built-in role could see org units below its assigned unit | Grant a custom orgUnitRoles role with read org-units/** if visibility of child units is still required |
+
+**API keys now act through their org-unit roles**
+
+API keys act through their org-unit roles, matched by a roles subject, as people do (#2319).
+
+| Previous configuration | Required action |
+|---|---|
+| API keys had no org-unit role-based permission scoping | Review API key 'roles' subject assignments, since API keys now inherit org-unit role permissions/restrictions |
+
+**Unit approvers can now approve or reject their own publication requests**
+
+Unit approvers can approve or reject their own publication requests into their unit (#2267).
+
+| Previous configuration | Required action |
+|---|---|
+| Approvers could not act on their own publication requests | Review approval policies if self-approval of publication requests is undesirable |
+
+**Only DIAL admins can modify application interceptors; unit editors/admins can only save them unchanged**
+
+Unit editors and admins can save an application with its interceptors unchanged; only DIAL admins add, remove or reorder them (#2271).
+
+| Previous configuration | Required action |
+|---|---|
+| Unit editors could modify an application's interceptors | Route interceptor add/remove/reorder requests to a DIAL admin; non-admin editors can only resave unchanged |
+
+**Dynamic client registration for external services requires toolsets.security.allowedRedirectUris to include the admin panel's sign-in URL**
+
+Dynamic client registration for external services needs the static setting toolsets.security.allowedRedirectUris, the same list toolsets use. Without it, saving a service that Core should register is refused with 400: Dynamic client registration requires toolsets.security.allowedRedirectUris to be configured. The admin panel's Register automatically option for external services ships in the panel's next release (epam/ai-dial-admin-frontend#5616).
+
+| Previous configuration | Required action |
+|---|---|
+| toolsets.security.allowedRedirectUris lacks the admin panel's /external-service-signin entry | Add <admin panel origin>/external-service-signin to toolsets.security.allowedRedirectUris, keeping existing entries such as /toolset-signin |
+
+**Redirect URIs added to allowedRedirectUris after a client is registered are not recognized by already-registered external services**
+
+Core registers every URI in the list with the authorization server when it creates the client. A URI added later is not known to clients registered before. To use it, delete and re-create those services, since discovery_url can't be changed on a client Core registered.
+
+| Previous configuration | Required action |
+|---|---|
+| New redirect URI added to the list after an external service's client was already registered | Delete and re-create the external service so the new redirect URI is registered with the authorization server |
+
+**Rolling back to 0.50.6 after using discovery_url/PKCE fields breaks startup and affected applications**
+
+Rolling back to 0.50.6 is not clean once the new fields are used. On data written by 0.50.7, 0.50.6 answers 400 for an application whose external service stores discovery_url, and can't call it (its other services included). It also drops a platform application's service that stores a PKCE verifier. A config file containing discovery_url stops 0.50.6 from starting. Applications without the new fields are not affected.
+
+| Previous configuration | Required action |
+|---|---|
+| Deployment upgraded past 0.50.7 and discovery_url/PKCE fields are in use | Do not roll back to 0.50.6 while these fields are in use; if rollback is unavoidable, remove discovery_url-containing config and affected application/service entities first |
+
+**Redisson client upgraded to 4.8.0**
+
+upgrade Redisson to 4.8.0 for dead Redis connections #2292 (#2293)
+
+| Previous configuration | Required action |
+|---|---|
+| Running on previous Redisson version | Verify Redis client connection pool/timeout behavior and Redis compatibility after the Redisson 4.8.0 upgrade |
+
+**JVM runtime upgraded to Java 25**
+
+java 25 (#2278)
+
+| Previous configuration | Required action |
+|---|---|
+| Deployment runs on a previous Java version | Update container/runtime images and JVM options to Java 25; verify plugin and extension compatibility |
+
+**Plugin API library artifact renamed**
+
+rename the plugin API library to com.epam.aidial:aidial-core-plugin-api (#2290)
+
+| Previous configuration | Required action |
+|---|---|
+| Plugins reference the old plugin API library coordinates | Update plugin build dependencies to com.epam.aidial:aidial-core-plugin-api |
+
+**No-budget refusals now return 400 on Responses API and 402 on Messages API**
+
+answer no-budget with a 400 on Responses and a 402 on Messages (#2360)
+
+| Previous configuration | Required action |
+|---|---|
+| Clients/alerts expect the prior no-budget status code | Update client and alerting logic to handle 400 (Responses API) and 402 (Messages API) for no-budget refusals |
+
+**no_budget spending refusals now coded as HTTP 403**
+
+spending limits M2: coded spending refusals (no_budget → 403) #2363 (#2374)
+
+| Previous configuration | Required action |
+|---|---|
+| no_budget refusals used a different status code | Update clients/alerts to expect 403 for no_budget refusals |
+
+**Enforced budgets no longer block JWT user application calls on role cost limit**
+
+enforced budgets no longer refuse a JWT user's application call on the role cost limit #2375 (#2376)
+
+| Previous configuration | Required action |
+|---|---|
+| JWT user application calls could be refused due to role cost limit | Review budget enforcement expectations; previously blocked calls will now succeed |
+
+**API keys become budget subjects under spending limits**
+
+Spending limits M2: API keys as budget subjects #2369 (#2416)
+
+| Previous configuration | Required action |
+|---|---|
+| API keys were not subject to spend budgets | Review budget assignments for API keys, which may now be throttled or blocked by spend limits |
+
+**Alias targets are now granted READ in perRequestSharedResources**
+
+grant an alias's target as READ in perRequestSharedResources (#2291)
+
+| Previous configuration | Required action |
+|---|---|
+| Alias target resources were not automatically shared | Review resource sharing implications for aliases, since targets now gain READ access via perRequestSharedResources |
+
+**Explicit resource dependencies now inherit the initiator's full rights**
+
+an explicit resource dependency reaches the initiator's full rights (#2445)
+
+| Previous configuration | Required action |
+|---|---|
+| Resource dependencies had a different/limited rights scope | Review resource dependency configurations, which now inherit the initiator's full permission set |
+
+**User-authored applications may now declare resource dependencies by default**
+
+user-authored applications may declare resource dependencies by default (#2394)
+
+| Previous configuration | Required action |
+|---|---|
+| Resource dependency declaration was not a default capability for user-authored applications | Review the default permission allowing user-authored applications to declare resource dependencies; restrict if undesired |
+
+**Cost limit enforcement skipped for MCP proxy requests**
+
+skip cost limit on MCP proxy requests #2396 (#2397)
+
+| Previous configuration | Required action |
+|---|---|
+| Cost limit was enforced on MCP proxy requests | Be aware MCP proxy requests now bypass cost limit enforcement; adjust budget monitoring accordingly |
+
+**Interceptors now run only on the APIs they declare, including the Anthropic Messages API**
+
+run interceptors on the Anthropic Messages API and only on the APIs they declare (#2431)
+
+| Previous configuration | Required action |
+|---|---|
+| Interceptors ran without being restricted to declared APIs | Review interceptor configuration to declare target APIs; verify behavior on the Anthropic Messages API |
+
+**/health now returns 500 when a Redis node fails to answer PING**
+
+/health returns 500 when a Redis node does not answer PING (#2451)
+
+| Previous configuration | Required action |
+|---|---|
+| /health did not reflect Redis PING failures | Update health-check/liveness probe handling and alerting to expect 500 when a Redis node is unresponsive |
+
+##### Configuration changes
+
+| Setting | Change | Description |
+|---|---|---|
+| `toolsets.security.allowedRedirectUris` | added (static) | Now also required to list the admin panel's external-service sign-in URL for dynamic client registration of external services; existing toolset entries must be kept. |
+| `plugin directories (include/exclude)` | added (static) | New include/exclude settings for plugin directories. |
+| `plugins config entity` | added (static) | New config entity for plugins, embedded origin plugins and in-process calls. |
+| `router deployment type` | added (static) | New deployment type 'router' with decision mode. |
+| `analytics.securedSubject` | added (dynamic) | New dynamic setting controlling secured subject reporting in analytics. |
+| `project` | renamed (other) | Spending limits concept 'project' renamed to 'cost object'. Replaced by `cost object`. |
 
 ##### Behavioral changes
 
-- **Tool results** carry the whole HTTP response: text bodies as text, binary bodies as base64, status and selected headers in `_meta["dial.epam.com/response"]` and a final `HTTP <code>; ...` text block (#27)
-
-##### Additional changes
-
-> [!NOTE]
-> Added by the release agent from the component release notes. Review and move into the sections above.
-
-- **Health/readiness + telemetry endpoints** — new `/health` and `/ready` endpoints plus OpenTelemetry metrics/traces/logs are now exposed; operators should wire these into monitoring/alerting and load balancer health checks (#14)
+- **A person with a role in a unit now also sees the units above it** — A person with a role in a unit also sees the units above it, as a path down to that unit, without being given a role there (#2289).
+- **Analytics log now includes budget information** — analytics log budget (#2308)
+- **No-budget 429 responses now signal clients not to retry** — tell clients not to retry the no-budget 429 (#2349)
+- **X-DIAL-DEPLOYMENT-ID header now passed upstream for all deployments** — pass X-DIAL-DEPLOYMENT-ID upstream for all deployments #2243 (#2247)
+- **Spend headers now relayed through an alias pass** — relay spend headers through an alias pass (#2318)
+- **Packed OpenAPI specification now served anonymously** — serve the packed OpenAPI specification anonymously at /openapi.… (#2332)
+- **Reasoning items from another upstream are now dropped instead of rejecting the request** — drop reasoning items from another upstream instead of rejecting the request #2352 (#2353)
+- **Writes that would keep an undecryptable secret are refused with 400** — An application, toolset or other entity whose stored secret can no longer be decrypted can be updated and repaired (#2281). A write that would keep the unreadable secret is refused with 400, which names the field to send again.
+- **Applications can now declare resource dependencies requiring admin approval** — applications declare resource dependencies, approved by an admin and resolved into the per-request key (#1940)
+- **Analytics now includes rows for Core's error answers and broken streams** — analytics rows for Core's error answers and broken streams (#2320)
+- **New request and span attributes added to OTLP log records** — request and span attributes on OTLP log records (#2410)
+- **Analytics row now includes a root deployment field** — root deployment in the analytics row (#2419)
+- **Analytics row now includes an upstream id field** — upstream id in the analytics row (#2408)
+- **Conversation logging can now be disabled for sensitive deployments** — allow disabling conversation logging for sensitive deployments (#2430)
+- **Anthropic cache writes now priced per TTL bucket** — price Anthropic cache writes per TTL bucket #2183 (#2444)
+- **OAuth access tokens now refreshed before they expire instead of after** — refresh an OAuth access token before it expires, not after #2160 (#2406)
+- **Early size rejection now logged with Anthropic wording on its routes** — log the early size rejection and use the Anthropic wording on its routes (#2413)
+- **Services saved before this version keep signing in without PKCE until resaved** — Services saved on 0.50.6 with code_challenge_method keep signing in without PKCE, as before: 0.50.6 stored the method but no PKCE pair. Saving the service again unchanged doesn't add one. To turn PKCE on, set code_challenge_method again (clear it, then set S256).
 
 ---
 
-#### ai-dial-adapter-openai `0.47.0-rc.0`
+#### ai-dial-adapter-openai `0.47.0`
 
-> [!NOTE]
-> **Proxy environment variables are honored** with the default `HTTP_TRANSPORT=aiohttp`: upstream requests now go through `HTTP_PROXY` / `HTTPS_PROXY`, minus the hosts in `NO_PROXY` (previously ignored). If the container already has a proxy set, add upstream endpoints that must be reached directly to `NO_PROXY`. `ALL_PROXY` and SOCKS proxies are not supported (#615).
+##### Behavioral changes
+
+- **Default aiohttp transport now honors HTTP_PROXY/HTTPS_PROXY/NO_PROXY** — Previously these standard proxy environment variables were not respected by the default aiohttp transport; now outbound requests from the adapter will route through any configured proxy. Operators who have these variables set in the environment for unrelated reasons should verify this does not unintentionally redirect adapter traffic through a proxy.
 
 ---
 
-#### ai-dial-adapter-vertexai `0.43.0-rc.0`
+#### ai-dial-adapter-vertexai `0.43.0`
 
-> [!NOTE]
-> **Proxy environment variables are honored** with the default `HTTP_TRANSPORT=aiohttp`: upstream requests now go through `HTTP_PROXY` / `HTTPS_PROXY`, minus the hosts in `NO_PROXY` (previously ignored). If the container already has a proxy set, add the Google / Vertex AI endpoints that must be reached directly to `NO_PROXY` (#615).
+##### Behavioral changes
 
-- **Multimodal embeddings** (`multimodalembedding@001`) take region and project from the deployment's upstream config (`region` / `project`) first, then from `GCP_DEFAULT_REGION` / `GCP_PROJECT_ID`. A request with no region or project from either source fails. Check that existing multimodal embedding deployments point to the intended region (#614)
+- **Proxy environment variables now honored by default HTTP transport** — HTTP_PROXY/HTTPS_PROXY/NO_PROXY are now respected with the default aiohttp transport, which may change outbound network routing for deployments relying on these variables (#615)
+
+---
+
+#### ai-dial-openapi-to-mcp `0.3.0`
+
+##### Behavioral changes
+
+- **New health, readiness and observability endpoints added** — add /health, /ready endpoints and OpenTelemetry metrics/traces/logs (#14)
+- **Null or empty OpenAPI spec now treated as no-spec and returns default tools instead of previous behavior** — treat null or empty OpenAPI spec as no-spec, return default tools (#15)
+
+---
+
+#### ai-dial-scheduler `0.4.0-rc.0`
+
+##### Behavioral changes
+
+- **Default URL now applied for chat_completion and responses schedules** — A default url is now used for chat_completion and responses schedules when none is explicitly configured, which changes behavior for schedules that previously had no default target (#30)
+- **Scheduler now sends User-Agent and X-CONVERSATION-ID headers** — Scheduler requests now include a specific User-Agent and an X-CONVERSATION-ID header for DIAL session tracking; downstream services or logging/monitoring that parse these headers should account for the new values (#28)
 
 ---
 
