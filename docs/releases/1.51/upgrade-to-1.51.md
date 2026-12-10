@@ -40,9 +40,9 @@
    - ai-dial-chat: `1.4.0`
    - ai-dial-core: `0.51.0`
    - ai-dial-analytics-realtime: `0.31.0`
-   - ai-dial-analytics: `0.24.0`
-   - ai-dial-analytics-enrichment-runner: `0.24.0`
-   - ai-dial-analytics-mcp: `0.24.1`
+   - ai-dial-analytics: `0.24.1`
+   - ai-dial-analytics-enrichment-runner: `0.24.1`
+   - ai-dial-analytics-mcp: `0.24.2`
    - ai-dial-model-provider: `0.2.0`
    - ai-dial-rag: `0.44.0`
    - ai-dial-log-parser: `0.3.0`
@@ -53,7 +53,7 @@
    - ai-dial-quickapps-frontend: `0.5.0`
    - ai-dial-admin-backend: `0.24.0`
    - ai-dial-admin-frontend: `0.24.1`
-   - ai-dial-admin-deployment-manager-backend: `0.24.0`
+   - ai-dial-admin-deployment-manager-backend: `0.24.1`
    - ai-dial-admin-evaluation-framework-backend: `0.7.0`
    - ai-dial-admin-evaluation-metrics: `0.5.0`
    - ai-dial-openapi-to-mcp: `0.3.0`
@@ -71,9 +71,9 @@
 
 ### Release-specific notes
 
-#### ai-dial-admin-deployment-manager-backend `0.24.0`
+#### ai-dial-admin-deployment-manager-backend `0.24.1`
 
-This release moves the container runtime to Java 25. Please review the [0.24.0 infra changelog entry](https://github.com/epam/ai-dial-admin-deployment-manager-backend/blob/0.24.0/docs/INFRA-CHANGELOG.md#0240) before proceeding.
+This release moves the container runtime to Java 25. Please review the [0.24.1 infra changelog entry](https://github.com/epam/ai-dial-admin-deployment-manager-backend/blob/0.24.1/docs/INFRA-CHANGELOG.md#0240) before proceeding.
 
 ---
 
@@ -266,12 +266,12 @@ No `0.24.0` upgrade guide is present at this tag. Review the [infrastructure cha
 
 ---
 
-#### ai-dial-analytics `0.24.0`
+#### ai-dial-analytics `0.24.1`
 
-This release includes **critical changes**. Please review the [upgrade guide](https://github.com/epam/ai-dial-analytics/blob/0.24.0-rc.0/docs/release-0.24-upgrade.md) before proceeding.
+This release includes **critical changes**. Please review the [upgrade guide](https://github.com/epam/ai-dial-analytics/blob/0.24.1/docs/release-0.24-upgrade.md) before proceeding.
 
 > [!IMPORTANT]
-> The 0.24 guide starts from **0.23.3**. DIAL 1.50 shipped 0.23.0, so first apply §8 (0.23.1) and §9 (0.23.3) of the [0.23 upgrade notes](https://github.com/epam/ai-dial-analytics/blob/0.24.0-rc.0/docs/release-0.23-upgrade.md): `SYNC_SENSITIVE_COLUMNS_ENABLED` is replaced by `SYNC_SENSITIVE_COLUMNS` (startup fails while the old variable is set), and table access becomes role-keyed (#70, #83, #85, #94).
+> The 0.24 guide starts from **0.23.3**. DIAL 1.50 shipped 0.23.0, so first apply §8 (0.23.1) and §9 (0.23.3) of the [0.23 upgrade notes](https://github.com/epam/ai-dial-analytics/blob/0.24.1/docs/release-0.23-upgrade.md): `SYNC_SENSITIVE_COLUMNS_ENABLED` is replaced by `SYNC_SENSITIVE_COLUMNS` (startup fails while the old variable is set), and table access becomes role-keyed (#70, #83, #85, #94).
 
 Upgrade together with Enrichment Runner 0.24 and ai-dial-admin-frontend 0.24: the ADAS ↔ Enrichment Runner contract version rises from `4` to `7`, and neither build works with the other's previous release (#68, #75, #97).
 
@@ -301,9 +301,9 @@ Upgrade together with Enrichment Runner 0.24 and ai-dial-admin-frontend 0.24: th
 
 ---
 
-#### ai-dial-analytics-enrichment-runner `0.24.0`
+#### ai-dial-analytics-enrichment-runner `0.24.1`
 
-This release includes changes that need operator action. Please review the [upgrade guide](https://github.com/epam/ai-dial-analytics-enrichment-runner/blob/0.24.0-rc.0/docs/release-0.24-upgrade.md) before proceeding.
+This release includes changes that need operator action. Please review the [upgrade guide](https://github.com/epam/ai-dial-analytics-enrichment-runner/blob/0.24.1/docs/release-0.24-upgrade.md) before proceeding.
 
 Upgrade together with ADAS 0.24 (contract `4` → `7`): scale the runner to 0, deploy ADAS 0.24, then deploy runner 0.24 and scale it back. A rolling update is not enough (#12, #13, #16).
 
@@ -316,10 +316,10 @@ Upgrade together with ADAS 0.24 (contract `4` → `7`): scale the runner to 0, d
 
 ---
 
-#### ai-dial-analytics-mcp `0.24.1`
+#### ai-dial-analytics-mcp `0.24.2`
 
 > [!IMPORTANT]
-> **New component.** An MCP server (`adas-mcp`) that exposes the ADAS REST API as `adas_*` MCP tools over streamable HTTP; read-only by default. It backs the AI Query Helper in the Admin analytics UI. See the [README](https://github.com/epam/ai-dial-analytics-mcp/blob/0.24.1/README.md) and the [deployment guide](https://github.com/epam/ai-dial-analytics-mcp/blob/0.24.1/docs/deployment-guide.md).
+> **New component.** An MCP server (`adas-mcp`) that exposes the ADAS REST API as `adas_*` MCP tools over streamable HTTP; read-only by default. It backs the AI Query Helper in the Admin analytics UI. See the [README](https://github.com/epam/ai-dial-analytics-mcp/blob/0.24.2/README.md) and the [deployment guide](https://github.com/epam/ai-dial-analytics-mcp/blob/0.24.2/docs/deployment-guide.md).
 
 - **Image:** `epam/ai-dial-analytics-mcp`; MCP endpoint `/mcp` on port `5000`, Prometheus metrics on `9464` when enabled; runs as non-root `app` (uid `10001`)
 - **Dependencies:** ai-dial-analytics `0.24`. Register it in DIAL Core as a toolset (e.g. `adas-mcp`) with `transport: HTTP`, `forwardPerRequestKey: true` and `authSettings.authenticationType: none`, so ADAS calls run as the calling user. The ingress must pass the `Api-Key` header through and must not buffer responses.
