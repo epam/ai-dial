@@ -52,7 +52,7 @@
    - ai-dial-quickapps-backend: `0.15.1`
    - ai-dial-quickapps-frontend: `0.5.0`
    - ai-dial-admin-backend: `0.24.0`
-   - ai-dial-admin-frontend: `0.24.0`
+   - ai-dial-admin-frontend: `0.24.1`
    - ai-dial-admin-deployment-manager-backend: `0.24.0`
    - ai-dial-admin-evaluation-framework-backend: `0.7.0`
    - ai-dial-admin-evaluation-metrics: `0.5.0`
@@ -174,7 +174,7 @@ Required follows `docs/configuration.md`; packaged defaults satisfy `Yes`.
 
 ---
 
-#### ai-dial-admin-frontend `0.24.0`
+#### ai-dial-admin-frontend `0.24.1`
 
 This release removes one optional variable; a deployment that still sets it is unaffected.
 
