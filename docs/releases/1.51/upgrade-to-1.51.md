@@ -38,7 +38,7 @@
    - ai-dial-adapter-dial: `0.22.0`
    - ai-dial-chat-themes: `0.23.0`
    - ai-dial-chat: `1.4.0`
-   - ai-dial-core: `0.51.0-rc.7`
+   - ai-dial-core: `0.51.0`
    - ai-dial-analytics-realtime: `0.31.0`
    - ai-dial-analytics: `0.24.0`
    - ai-dial-analytics-enrichment-runner: `0.24.0`
@@ -540,7 +540,7 @@ Multiple changelog entries confirm the base image was changed/upgraded to nginx/
 
 ---
 
-#### ai-dial-core `0.51.0-rc.7`
+#### ai-dial-core `0.51.0`
 
 ##### Breaking changes
 
