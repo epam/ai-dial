@@ -57,7 +57,7 @@
    - ai-dial-admin-evaluation-framework-backend: `0.7.0`
    - ai-dial-admin-evaluation-metrics: `0.5.0`
    - ai-dial-openapi-to-mcp: `0.3.0`
-   - ai-dial-scheduler: `0.4.0-rc.0`
+   - ai-dial-scheduler: `0.4.0`
 
 ## Before upgrade
 
@@ -763,7 +763,7 @@ run interceptors on the Anthropic Messages API and only on the APIs they declare
 
 ---
 
-#### ai-dial-scheduler `0.4.0-rc.0`
+#### ai-dial-scheduler `0.4.0`
 
 ##### Behavioral changes
 
