@@ -42,7 +42,7 @@
    - ai-dial-analytics-realtime: `0.31.0`
    - ai-dial-analytics: `0.24.0`
    - ai-dial-analytics-enrichment-runner: `0.24.0`
-   - ai-dial-analytics-mcp: `0.24.0`
+   - ai-dial-analytics-mcp: `0.24.1`
    - ai-dial-model-provider: `0.2.0`
    - ai-dial-rag: `0.44.0`
    - ai-dial-log-parser: `0.3.0`
@@ -316,10 +316,10 @@ Upgrade together with ADAS 0.24 (contract `4` → `7`): scale the runner to 0, d
 
 ---
 
-#### ai-dial-analytics-mcp `0.24.0`
+#### ai-dial-analytics-mcp `0.24.1`
 
 > [!IMPORTANT]
-> **New component.** An MCP server (`adas-mcp`) that exposes the ADAS REST API as `adas_*` MCP tools over streamable HTTP; read-only by default. It backs the AI Query Helper in the Admin analytics UI. See the [README](https://github.com/epam/ai-dial-analytics-mcp/blob/0.24.0-rc.0/README.md) and the [deployment guide](https://github.com/epam/ai-dial-analytics-mcp/blob/0.24.0-rc.0/docs/deployment-guide.md).
+> **New component.** An MCP server (`adas-mcp`) that exposes the ADAS REST API as `adas_*` MCP tools over streamable HTTP; read-only by default. It backs the AI Query Helper in the Admin analytics UI. See the [README](https://github.com/epam/ai-dial-analytics-mcp/blob/0.24.1/README.md) and the [deployment guide](https://github.com/epam/ai-dial-analytics-mcp/blob/0.24.1/docs/deployment-guide.md).
 
 - **Image:** `epam/ai-dial-analytics-mcp`; MCP endpoint `/mcp` on port `5000`, Prometheus metrics on `9464` when enabled; runs as non-root `app` (uid `10001`)
 - **Dependencies:** ai-dial-analytics `0.24`. Register it in DIAL Core as a toolset (e.g. `adas-mcp`) with `transport: HTTP`, `forwardPerRequestKey: true` and `authSettings.authenticationType: none`, so ADAS calls run as the calling user. The ingress must pass the `Api-Key` header through and must not buffer responses.
