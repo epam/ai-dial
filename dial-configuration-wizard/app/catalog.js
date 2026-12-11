@@ -259,48 +259,57 @@
 
   // Model providers. app/models.js decides how Model Provider reaches each one, and which Core
   // features each model gets.
-  //   fields     values the provider needs; `env` fields go to .env, secret ones are never saved
-  //              in the browser
+  //   fields     values the provider needs; `env` fields go to .env. The page never asks for a
+  //              `secret` one: the user adds it to .env after the download. A field that is not
+  //              `optional` is required: Docker Compose refuses to start while it is empty.
+  //              The names are the setup's own, never the ones SDKs and tools read (such as
+  //              ANTHROPIC_API_KEY), so a variable that the shell exports for another tool, which
+  //              Compose prefers over .env, never replaces a key.
   //   key        the upstream key in core/config.json, filled from .env by the importer
+  //   keyDefault the key's value when its field is optional and empty
   //   hosting    Core's informational `provider` field
   //   models     the models the page lists, with a display name, type and description, to check;
   //              any other model ID can be added, and W.inferModelType (app/models.js) tells its
   //              type. `reasoningEfforts` lists the efforts a model accepts.
+  //   modelsUrl  the provider's own list of model IDs, for IDs the page does not list
   //   kinds      kinds of the same provider, chosen in its card: each replaces the provider's
   //              settings with its own (W.withKind in app/models.js)
   W.PROVIDERS = [
     {
       id: 'openai', title: 'OpenAI', hosting: 'OpenAI',
       help: 'Create a key at platform.openai.com, under API keys.',
-      fields: [{ env: 'OPENAI_API_KEY', label: 'API key', secret: true, placeholder: 'sk-…' }],
+      fields: [{ env: 'OPENAI_UPSTREAM_KEY', label: 'API key', secret: true }],
       models: GPT_MODELS.map((model) => Object.assign({}, model, { selected: model.id === 'gpt-6-luna' })).concat([GPT_EMBEDDINGS]),
+      modelsUrl: 'https://developers.openai.com/api/docs/models',
       vision: true,
-      key: '${OPENAI_API_KEY}',
+      key: '${OPENAI_UPSTREAM_KEY}',
     },
     {
       id: 'anthropic', title: 'Anthropic', hosting: 'Anthropic',
       help: 'Create a key at console.anthropic.com.',
-      fields: [{ env: 'ANTHROPIC_API_KEY', label: 'API key', secret: true, placeholder: 'sk-ant-…' }],
+      fields: [{ env: 'ANTHROPIC_UPSTREAM_KEY', label: 'API key', secret: true }],
       models: [
         claude('sonnet', 'claude-sonnet-5-5', null, { selected: true }),
         claude('haiku', 'claude-haiku-5-5'),
         claude('opus', 'claude-opus-5-5'),
       ],
+      modelsUrl: 'https://platform.claude.com/docs/en/models/overview',
       vision: true,
-      key: '${ANTHROPIC_API_KEY}',
+      key: '${ANTHROPIC_UPSTREAM_KEY}',
     },
     {
       id: 'gemini', title: 'Google Gemini API', hosting: 'Google',
       help: 'Create a key at aistudio.google.com.',
-      fields: [{ env: 'GEMINI_API_KEY', label: 'API key', secret: true, placeholder: 'AIza…' }],
+      fields: [{ env: 'GEMINI_UPSTREAM_KEY', label: 'API key', secret: true }],
       models: GEMINI_MODELS.map((model) => Object.assign({}, model, { selected: model.id === 'gemini-4-hydrogen' })).concat([GEMINI_EMBEDDINGS]),
+      modelsUrl: 'https://aistudio.google.com/docs/models',
       vision: true,
-      key: '${GEMINI_API_KEY}',
+      key: '${GEMINI_UPSTREAM_KEY}',
     },
     {
       id: 'fireworks', title: 'Fireworks AI', hosting: 'Fireworks AI',
       help: 'Create a key at fireworks.ai, under API Keys. Fireworks serves Chat Completions, the Responses API and the Anthropic Messages API for every model.',
-      fields: [{ env: 'FIREWORKS_API_KEY', label: 'API key', secret: true, placeholder: 'fw_…' }],
+      fields: [{ env: 'FIREWORKS_UPSTREAM_KEY', label: 'API key', secret: true }],
       models: [
         {
           id: 'accounts/fireworks/models/glm-5p3', name: 'GLM-5.3', type: 'chat', selected: true, reasoningEfforts: EFFORTS.fireworks,
@@ -315,17 +324,20 @@
           description: 'DeepSeek\'s V4.1 Flash, the October 2026 update, which also reads pictures, served by Fireworks AI',
         },
       ],
-      key: '${FIREWORKS_API_KEY}',
+      modelsUrl: 'https://fireworks.ai/models',
+      key: '${FIREWORKS_UPSTREAM_KEY}',
     },
     {
       id: 'bedrock', title: 'AWS Bedrock', hosting: 'AWS',
       help: 'An IAM user or role with Bedrock access, and the models enabled in the region. Claude needs a cross-region ID: us., eu. or apac., matching the region.',
+      // Model Provider reads them as AWS_ACCESS_KEY_ID, ... (app/services.js).
       fields: [
-        { env: 'AWS_ACCESS_KEY_ID', label: 'Access key ID', secret: true },
-        { env: 'AWS_SECRET_ACCESS_KEY', label: 'Secret access key', secret: true },
-        { env: 'AWS_SESSION_TOKEN', label: 'Session token', secret: true, optional: true },
-        { env: 'AWS_DEFAULT_REGION', label: 'Region', value: 'us-east-1' },
+        { env: 'BEDROCK_ACCESS_KEY_ID', label: 'Access key ID', secret: true },
+        { env: 'BEDROCK_SECRET_ACCESS_KEY', label: 'Secret access key', secret: true },
+        { env: 'BEDROCK_SESSION_TOKEN', label: 'Session token', secret: true, optional: true },
+        { env: 'BEDROCK_REGION', label: 'Region', value: 'us-east-1' },
       ],
+      modelsUrl: 'https://docs.aws.amazon.com/bedrock/latest/userguide/models-supported.html',
       models: [
         claude('sonnet', 'us.anthropic.claude-sonnet-5-5', 'AWS Bedrock', { selected: true }),
         claude('haiku', 'us.anthropic.claude-haiku-5-5', 'AWS Bedrock'),
@@ -337,13 +349,16 @@
     {
       id: 'vertex', title: 'Google Vertex AI', hosting: 'Google',
       help: 'A Google Cloud project with Vertex AI, and a service account key file with access to it.',
+      // Model Provider reads them as GCP_PROJECT_ID and GCP_DEFAULT_REGION (app/services.js).
       fields: [
-        { env: 'GCP_PROJECT_ID', label: 'Project ID' },
+        { env: 'VERTEXAI_PROJECT_ID', label: 'Project ID' },
         { env: 'VERTEXAI_REGION', label: 'Region', value: 'us-central1' },
       ],
+      // The service account key file: the user saves it as credentials/google.json.
       credentialsFile: true,
       models: GEMINI_MODELS.map((model) => Object.assign({}, model, { selected: model.id === 'gemini-4-hydrogen' }))
         .concat([claude('sonnet', 'claude-sonnet-5-5@default', 'Google Vertex AI'), GEMINI_EMBEDDINGS]),
+      modelsUrl: 'https://docs.cloud.google.com/gemini/platform/models/google-models',
       vision: true,
     },
     {
@@ -351,12 +366,13 @@
       help: 'LM Studio, vLLM, OpenRouter, Azure AI Foundry, or any server with the OpenAI API.',
       fields: [
         { name: 'url', label: 'Base URL', placeholder: 'http://host.docker.internal:1234/v1', value: '' },
-        { env: 'OPENAI_COMPATIBLE_API_KEY', label: 'API key', secret: true, optional: true, placeholder: 'Empty if the server needs none' },
+        { env: 'OPENAI_COMPATIBLE_UPSTREAM_KEY', label: 'API key', secret: true, optional: true },
       ],
       models: [],
-      // What the server supports is unknown, so its models claim neither tools nor pictures.
+      // What the server supports is unknown, so its models claim neither tools nor pictures,
+      // unless the user says a model does.
       tools: false,
-      key: '${OPENAI_COMPATIBLE_API_KEY}',
+      key: '${OPENAI_COMPATIBLE_UPSTREAM_KEY}',
       // The adapter's OpenAI client refuses an empty key, even for servers that need none.
       keyDefault: 'none',
       kinds: [
@@ -371,7 +387,7 @@
           note: 'The base URL is your Foundry resource\'s endpoint ending in /openai/v1, and the key is the resource\'s key. A model ID is the name of a deployment: deploy the models in Foundry first, under the same names or yours.',
           fields: [
             { name: 'url', label: 'Base URL', placeholder: 'https://<resource>.services.ai.azure.com/openai/v1', value: '' },
-            { env: 'OPENAI_COMPATIBLE_API_KEY', label: 'API key', secret: true, placeholder: 'Key of the Foundry resource' },
+            { env: 'OPENAI_COMPATIBLE_UPSTREAM_KEY', label: 'API key', secret: true },
           ],
           models: GPT_MODELS.map((model) => Object.assign({}, model, {
             selected: model.id === 'gpt-6-luna', vision: true, description: model.description + ', on Azure AI Foundry',

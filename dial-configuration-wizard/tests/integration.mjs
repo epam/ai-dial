@@ -78,10 +78,8 @@ const SCENARIOS = {
     state.providers['openai-compatible'].enabled = true;
     state.providers['openai-compatible'].values.url = 'http://ollama:11434/v1';
     // No key: the field is optional, and Ollama needs none.
-    state.providers['openai-compatible'].values.OPENAI_COMPATIBLE_API_KEY = '';
     state.providers['openai-compatible'].models = [{ id: 'qwen2.5:0.5b', type: 'chat' }];
     state.providers.anthropic.enabled = true;
-    state.providers.anthropic.values.ANTHROPIC_API_KEY = 'sk-ant-placeholder-from-wizard-test';
     return state;
   },
   // Web interfaces and the services that need sign-in.
@@ -90,7 +88,6 @@ const SCENARIOS = {
     state.components = ['model-provider', 'ollama', 'chat', 'admin', 'quick-apps', 'scheduler', 'mcp-gateway'];
     // Registered only, never called: its key is a placeholder. It has an icon in Themes.
     state.providers.openai.enabled = true;
-    state.providers.openai.values.OPENAI_API_KEY = 'sk-placeholder-never-called';
     state.ollama.models = ['qwen2.5:0.5b', 'all-minilm'];
     return state;
   },
@@ -110,12 +107,8 @@ const SCENARIOS = {
     const state = W.defaultState(HOST_SYSTEM);
     state.components = ['model-provider'];
     state.providers.gemini.enabled = true;
-    state.providers.gemini.values.GEMINI_API_KEY = 'AIza-fake-key-from-wizard-test';
     state.providers.fireworks.enabled = true;
-    state.providers.fireworks.values.FIREWORKS_API_KEY = 'fw_fake-key-from-wizard-test';
     state.providers.bedrock.enabled = true;
-    state.providers.bedrock.values.AWS_ACCESS_KEY_ID = 'AKIAFAKEWIZARDTEST00';
-    state.providers.bedrock.values.AWS_SECRET_ACCESS_KEY = 'fake-secret-from-wizard-test';
     state.providers.bedrock.models.push({ id: 'amazon.nova-pro-v1:0', type: 'chat' });
     return state;
   },
@@ -126,7 +119,6 @@ const SCENARIOS = {
     const state = W.defaultState(HOST_SYSTEM);
     state.components = ['model-provider', 'essay-assistant', 'agent-sample', 'interceptor-sample'];
     state.providers.openai.enabled = true;
-    state.providers.openai.values.OPENAI_API_KEY = 'sk-placeholder-never-sent';
     state.providers.openai.models = [
       { id: 'gpt-6-luna', type: 'chat' }, { id: 'gpt-6.1-terra', type: 'chat' }, { id: 'text-embedding-3-large', type: W.inferModelType('text-embedding-3-large') },
     ];
@@ -134,7 +126,6 @@ const SCENARIOS = {
     foundry.enabled = true;
     foundry.values.kind = 'azure';
     foundry.values.url = 'http://mock-llm:8000/openai/v1';
-    foundry.values.OPENAI_COMPATIBLE_API_KEY = 'foundry-placeholder-never-sent';
     foundry.models = [{ id: 'gpt-6.1-sol', type: 'chat' }, { id: 'DeepSeek-V4-Pro', type: 'chat' }];
     state.defaults.chat = 'gpt-6.1-terra';
     return state;
@@ -147,6 +138,31 @@ const SCENARIOS = {
     return state;
   },
 };
+
+// What the user adds to .env after the download, for each scenario: the wizard never asks for keys.
+const KEYS = {
+  api: { ANTHROPIC_UPSTREAM_KEY: 'sk-ant-placeholder-from-wizard-test' },
+  ui: { OPENAI_UPSTREAM_KEY: 'sk-placeholder-never-called' },
+  providers: {
+    GEMINI_UPSTREAM_KEY: 'AIza-fake-key-from-wizard-test',
+    FIREWORKS_UPSTREAM_KEY: 'fw_fake-key-from-wizard-test',
+    BEDROCK_ACCESS_KEY_ID: 'AKIAFAKEWIZARDTEST00',
+    BEDROCK_SECRET_ACCESS_KEY: 'fake-secret-from-wizard-test',
+  },
+  'default-model': { OPENAI_UPSTREAM_KEY: 'sk-placeholder-never-sent', OPENAI_COMPATIBLE_UPSTREAM_KEY: 'foundry-placeholder-never-sent' },
+};
+
+// Sets NAME=value in a setup's .env, the way the README tells the user to.
+function setEnv(folder, values) {
+  const path = join(folder, '.env');
+  let text = readFileSync(path, 'utf8');
+  for (const [name, value] of Object.entries(values)) {
+    const line = new RegExp('^' + name + '=.*$', 'm');
+    if (!line.test(text)) throw new Error(name + ' is not in .env');
+    text = text.replace(line, name + '=' + value);
+  }
+  writeFileSync(path, text);
+}
 
 async function call(url, options) {
   const response = await fetch(url, Object.assign({ signal: AbortSignal.timeout(300000) }, options));
@@ -163,7 +179,7 @@ function core(path, body) {
 const hello = { messages: [{ role: 'user', content: 'Say hello in three words.' }], max_tokens: 20 };
 
 const CHECKS = {
-  api: async (check) => {
+  api: async (check, scenario) => {
     const models = JSON.parse((await core('/openai/models')).text).data.map((model) => model.id).sort();
     check('Core lists the models', JSON.stringify(models) === JSON.stringify(['claude-sonnet-5-5', 'ollama-all-minilm', 'ollama-qwen2.5', 'qwen2.5-0.5b']), models.join(', '));
     const chat = await core('/openai/deployments/ollama-qwen2.5/chat/completions', hello);
@@ -172,7 +188,7 @@ const CHECKS = {
     check('OpenAI-compatible provider answers', custom.status === 200, custom.status + ' ' + custom.text.slice(0, 120));
     const embeddings = await core('/openai/deployments/ollama-all-minilm/embeddings', { input: ['hello'] });
     check('Embeddings answer', embeddings.status === 200 && JSON.parse(embeddings.text).data[0].embedding.length === 384, String(embeddings.status));
-    // The stand-in Anthropic API answers with the key it got: the one typed in the wizard.
+    // The stand-in Anthropic API answers with the key it got: the one added to .env.
     const claude = await core('/openai/deployments/claude-sonnet-5-5/chat/completions', hello);
     check('Anthropic model sends the key from .env', claude.text.includes('received key sk-ant-placeholder-from-wizard-test'), claude.status + ' ' + claude.text.slice(0, 200));
     const signin = await call('http://localhost:18059/openai/models', { headers: { Authorization: 'Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.' } });
@@ -197,6 +213,23 @@ const CHECKS = {
     check('Claude serves the Anthropic Messages API with the key from .env', native.text.includes('received key sk-ant-placeholder-from-wizard-test'), native.status + ' ' + native.text.slice(0, 200));
     const responses = await core('/openai/v1/responses', { model: 'ollama-qwen2.5', input: 'Say hello in three words.', max_output_tokens: 30 });
     check('Responses API answers', responses.status === 200 && /"output"/.test(responses.text), responses.status + ' ' + responses.text.slice(0, 200));
+    // The importer logs each key masked, never whole.
+    const logs = scenario.logs('core-config-apply');
+    check('the importer logs the key masked', /ANTHROPIC_UPSTREAM_KEY: set \(sk-a\.\.\., 35 characters\)/.test(logs) && !logs.includes('sk-ant-placeholder-from-wizard-test'), logs.slice(0, 400));
+    // The README's way to change a key: edit .env, then up --wait. The importer stores the new key
+    // in the models that use it, and only in those.
+    setEnv(scenario.folder, { ANTHROPIC_UPSTREAM_KEY: 'sk-ant-changed-in-env-by-wizard-test' });
+    check('docker compose up --wait after changing a key in .env', scenario.up().status === 0);
+    const again = scenario.logs('core-config-apply');
+    check('the importer applies again only the model that uses the changed key', /ANTHROPIC_UPSTREAM_KEY changed[\s\S]*config\.json: applying 1 entities/.test(again), again.slice(-600));
+    let changed = { text: '' };
+    for (let attempt = 0; attempt < 15 && !changed.text.includes('sk-ant-changed-in-env-by-wizard-test'); attempt++) {
+      if (attempt) await new Promise((resolve) => setTimeout(resolve, 2000));
+      changed = await core('/openai/deployments/claude-sonnet-5-5/chat/completions', hello);
+    }
+    check('Anthropic model sends the key changed in .env', changed.text.includes('received key sk-ant-changed-in-env-by-wizard-test'), changed.status + ' ' + changed.text.slice(0, 200));
+    const still = await core('/openai/deployments/ollama-qwen2.5/chat/completions', hello);
+    check('the other models still answer', still.status === 200, still.status + ' ' + still.text.slice(0, 120));
   },
   ui: async (check, scenario) => {
     for (const [label, url] of [['Chat', 'http://localhost:18055/api/health'], ['Admin', 'http://localhost:18056/api/health'],
@@ -336,6 +369,11 @@ async function run(name) {
     mkdirSync(dirname(join(folder, path)), { recursive: true });
     writeFileSync(join(folder, path), content);
   }
+  // The keys the setup asks for, added to .env as the user would.
+  const keys = KEYS[name] || {};
+  const missing = result.keys.filter((item) => item.env && !keys[item.env]).map((item) => item.env);
+  if (missing.length) throw new Error(name + ': no test value for ' + missing.join(', '));
+  setEnv(folder, keys);
   console.log(`\n== ${name}: ${Object.keys(result.services).length} services in ${folder}`);
   const compose = (...rest) => spawnSync('docker', ['compose', ...rest], { cwd: folder, env: CLEAN_ENV, stdio: 'inherit' });
   const failures = [];
@@ -366,7 +404,8 @@ async function run(name) {
       }
       return false;
     };
-    const scenario = { folder, up: () => compose('up', '--wait', '--wait-timeout', '900', '--quiet-pull'), swap };
+    const logs = (service) => execFileSync('docker', ['compose', 'logs', '--no-color', '--no-log-prefix', service], { cwd: folder, env: CLEAN_ENV }).toString();
+    const scenario = { folder, up: () => compose('up', '--wait', '--wait-timeout', '900', '--quiet-pull'), swap, logs };
     await CHECKS[name]((label, ok, detail) => {
       console.log(`   ${ok ? 'ok  ' : 'FAIL'} ${label}${ok ? '' : ': ' + detail}`);
       if (!ok) failures.push(label);

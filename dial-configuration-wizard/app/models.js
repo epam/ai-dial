@@ -144,13 +144,14 @@
     return EMBEDDING_NAME.test(id.slice(id.lastIndexOf('/') + 1)) ? 'embedding' : 'chat';
   };
 
-  // What a model can do besides answering: call tools, and read pictures. A model's own setting wins;
-  // otherwise the provider's: an OpenAI-compatible server's models claim neither. `provider` is
-  // the one W.withKind gives, for a provider with kinds.
+  // What a model can do besides answering: call tools, and read pictures. A model's own setting wins
+  // (a listed model's, or what the user said of a model added by ID); otherwise the provider's: an
+  // OpenAI-compatible server's models claim neither. `provider` is the one W.withKind gives, for a
+  // provider with kinds.
   W.modelAbilities = function (provider, model) {
     const chat = model.type === 'chat';
     return {
-      tools: chat && model.tools !== false && provider.tools !== false,
+      tools: chat && (model.tools === true || (model.tools !== false && provider.tools !== false)),
       vision: chat && (model.vision === true || (model.vision !== false && !!provider.vision)),
     };
   };
@@ -404,7 +405,11 @@
         const modelId = chosen.id.trim();
         if (!modelId) return;
         const known = provider.models.find((model) => model.id === modelId && model.type === chosen.type) || {};
-        add(provider, Object.assign({}, known, { id: modelId, type: chosen.type }), settings, {});
+        // A model added by ID keeps what the user said it can do.
+        const said = {};
+        if (typeof chosen.tools === 'boolean') said.tools = chosen.tools;
+        if (typeof chosen.vision === 'boolean') said.vision = chosen.vision;
+        add(provider, Object.assign({}, known, said, { id: modelId, type: chosen.type }), settings, {});
       });
     });
     return models;

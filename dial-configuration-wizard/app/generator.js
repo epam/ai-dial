@@ -15,8 +15,9 @@
   // ---------------------------------------------------------------------------------------------
 
   function providerDefaults(provider) {
+    // Secret fields have no value here: the user adds them to .env after the download.
     const values = {};
-    provider.fields.forEach((field) => {
+    provider.fields.filter((field) => !field.secret).forEach((field) => {
       values[field.env || field.name] = field.value || '';
     });
     // A provider with kinds starts with its first one, whose settings are the provider's own.
@@ -61,7 +62,6 @@
       providers: providers,
       defaults: { chat: '', judge: '', embedding: '', vision: '' },
       ports: {},
-      credentials: null,
       // The computer the setup runs on: 'mac', 'windows' or 'linux'. The README's commands and
       // advice follow it.
       os: W.SYSTEMS.some((item) => item.id === system) ? system : 'linux',
@@ -100,12 +100,14 @@
         if (Array.isArray(saved.models)) {
           target.models = saved.models
             .filter((model) => model && typeof model.id === 'string' && model.id.trim())
-            // A saved type stays; a model without one gets the type its ID tells.
-            .map((model) => ({
+            // A saved type stays; a model without one gets the type its ID tells. A model added
+            // by ID can say whether it calls tools and reads pictures.
+            .map((model) => Object.assign({
               id: model.id.trim(),
               type: model.type === 'embedding' || model.type === 'chat' ? model.type : W.inferModelType(model.id),
-            }));
+            }, typeof model.tools === 'boolean' ? { tools: model.tools } : {}, typeof model.vision === 'boolean' ? { vision: model.vision } : {}));
         }
+        // Secret fields are not among the values, so a key in a saved or shared state is dropped.
         if (saved.values && typeof saved.values === 'object') {
           Object.keys(target.values).forEach((name) => {
             if (typeof saved.values[name] === 'string') target.values[name] = saved.values[name];
@@ -125,7 +127,6 @@
         if (Number.isInteger(value) && value > 0 && value < 65536) state.ports[port.key] = value;
       });
     }
-    if (raw.credentials && typeof raw.credentials.content === 'string') state.credentials = raw.credentials;
     if (Array.isArray(raw.users)) {
       state.users = raw.users.filter((user) => user && typeof user === 'object').map((user) => ({
         name: typeof user.name === 'string' ? user.name : '',
@@ -137,16 +138,25 @@
     return state;
   };
 
-  // A copy without secrets, for the browser's storage and for shared links.
+  // The state for the browser's storage and for dial-wizard.json: only what W.normalizeState
+  // keeps, which is never a secret. The page never asks for one anyway.
   W.publicState = function (state) {
-    const copy = JSON.parse(JSON.stringify(state));
-    copy.credentials = null;
-    W.PROVIDERS.forEach((provider) => {
-      provider.fields.filter((field) => field.secret).forEach((field) => {
-        copy.providers[provider.id].values[field.env] = '';
+    return W.normalizeState(JSON.parse(JSON.stringify(state)));
+  };
+
+  // What the user adds after the download, before the first start: each required secret of the
+  // providers in use (one line in .env each), and Vertex AI's service account key file.
+  // Returns [{env, label, provider}] and [{file, label, provider}] entries, in the catalog's order.
+  W.keysToAdd = function (state, models) {
+    const todo = [];
+    W.usedProviders(state, models).forEach((listed) => {
+      const provider = W.withKind(listed, state.providers[listed.id]);
+      provider.fields.filter((field) => field.secret && W.providerField(provider, field).required).forEach((field) => {
+        todo.push({ env: field.env, label: provider.title + ' ' + W.labelInText(field.label), provider: provider.title });
       });
+      if (provider.credentialsFile) todo.push({ file: 'credentials/google.json', label: provider.title + ' service account key file', provider: provider.title });
     });
-    return copy;
+    return todo;
   };
 
   // ---------------------------------------------------------------------------------------------
@@ -521,6 +531,18 @@
       const ollama = hostOllamaSteps(c.state);
       L.push(step++ + '. ' + ollama[0], ...indent(ollama.slice(1)));
     }
+    const keys = W.keysToAdd(c.state, c.models);
+    if (keys.length) {
+      L.push(step++ + '. Add your keys. The wizard never asks for them:', '');
+      keys.forEach((item) => {
+        if (item.env) L.push('   - `' + item.env + '` in `.env`, at its top: your ' + item.label + '.');
+        else L.push('   - Save your ' + item.label + ' as `' + item.file + '` in this folder.');
+      });
+      L.push('');
+      L.push('   While a key is empty, `docker compose up` stops and names it.' + (windows ? '' : ' Keep the file private:'));
+      if (!windows) L.push('   `chmod 600 .env`.');
+      L.push('');
+    }
     L.push(step + '. In ' + sys.terminal + ', in this folder, run:', '');
     L.push('   ```' + sys.shell, '   docker compose up --wait --remove-orphans', '   ```', '');
     L.push('   The command finishes when DIAL is ready. The first start downloads the images, which takes');
@@ -610,13 +632,35 @@
       const interceptor = c.has('interceptor-sample') && chatModel;
       if (interceptor) L.push('| `' + chatModel + '-with-interceptor` | ' + chatModel + ', with the pre/post interceptor | Sample |');
       L.push('');
-      if (c.models.some((model) => model.provider !== 'ollama')) {
-        L.push('API keys and other credentials are in `.env`. The importer, `core-config-apply`, fills them');
-        L.push('into the models in Core on the first start. If your shell or system sets a variable with the');
-        L.push('same name, such as `OPENAI_API_KEY`, Docker Compose uses that value instead of `.env`.', '');
-      }
-      if (c.state.providers.vertex.enabled && !c.state.credentials) {
-        L.push('**Vertex AI:** save your service account key file as `credentials/google.json` in this folder.', '');
+      const keyed = c.models.filter((model) => model.provider !== 'ollama');
+      if (keyed.length) {
+        L.push('Keys and other credentials are in `.env`. On the first start, the importer, `core-config-apply`,');
+        L.push('stores each key in Core, as the upstream key of the models that use it. After you change a');
+        L.push('key in `.env`, run `docker compose up --wait`: the importer stores the new key in those models,');
+        L.push('replacing the changes made to them in DIAL Admin. Core never shows a stored key, not even in');
+        L.push('DIAL Admin: to check one, call its models.', '');
+        L.push('## Check your models', '');
+        L.push('Each command calls one model through Core:', '');
+        L.push('```' + sys.shell);
+        keyed.forEach((model, index) => {
+          const embedding = model.type === 'embedding';
+          const path = core + '/openai/deployments/' + model.id + (embedding ? '/embeddings' : '/chat/completions');
+          const body = embedding ? '{"input": ["hello"]}' : '{"messages": [{"role": "user", "content": "Hello!"}], "max_tokens": 20}';
+          if (index) L.push('');
+          if (windows) {
+            L.push('Invoke-RestMethod ' + path + ' -Method Post `');
+            L.push('  -Headers @{ "api-key" = "dial_api_key" } -ContentType "application/json" -Body \'' + body + '\'');
+          } else {
+            L.push('curl ' + path + ' \\');
+            L.push('  -H "api-key: dial_api_key" -H "Content-Type: application/json" -d \'' + body + '\'');
+          }
+        });
+        L.push('```', '');
+        L.push('| Answer | What it means |', '| --- | --- |');
+        L.push('| An answer, or embeddings | The key works. |');
+        L.push('| An error from the provider, such as 401 or 403 about the key | The provider rejects the key. Fix it in `.env`, then run `docker compose up --wait`. |');
+        L.push('| An error from the provider about the model | The provider does not serve this model ID, or not with this key. |');
+        L.push('| `404` from Core | The model is not in Core. See `docker compose logs core-config-apply`. |', '');
       }
     } else if (!c.has('model-provider')) {
       L.push('## Models', '', 'This setup has no Model Provider, so it has no models.', '');
@@ -645,10 +689,28 @@
       L.push('documentation.', '');
     }
     const importer = W.usesImporter(c.components);
+    if (importer) {
+      L.push('## How the models get into Core', '');
+      L.push('`core-config-apply` is a one-shot service: the shell script `core/config-apply/apply-config.sh`,');
+      L.push('in an Alpine image with `curl` and `jq` (`core/config-apply/Dockerfile`). On every start, it:', '');
+      L.push('1. Waits until Core is healthy.');
+      L.push('2. Fills each `${NAME}` in `core/config.json` from its environment: the keys from `.env`. It stops,');
+      L.push('   and names the variable, when one is empty.');
+      L.push('3. Sends the models, applications, keys and roles to Core\'s `POST /v1/admin/apply`, with the');
+      L.push('   admin key from `core/admin-key.json`. Core stores them, so DIAL Admin can change them.');
+      L.push('4. Lists the file in `core-data/core-config-apply.json`, with a fingerprint (SHA-256) of each');
+      L.push('   key, not the key, and exits.', '');
+      L.push('Later starts skip a file it has applied, so the changes made in DIAL Admin are kept. Only the');
+      L.push('models whose key changed in `.env` are applied again. `docker compose logs core-config-apply`');
+      L.push('shows what it did.', '');
+    }
     L.push('## Change the setup', '');
     if (importer) {
       L.push('- **Models, applications, keys and roles**: change them in DIAL Admin' + (c.has('admin') ? '' : ' (add Admin in the wizard)') + ', or through');
       L.push('  Core\'s API. Core keeps them in `core-data/`.');
+      if (c.models.some((model) => model.provider !== 'ollama')) {
+        L.push('- **Provider keys**: change them in `.env`, then run `docker compose up --wait`.');
+      }
       L.push('- **`core/config.json`** is applied only on the first start, and listed in');
       L.push('  `core-data/core-config-apply.json`. To apply it again, overwriting the changes made in');
       L.push('  Admin to the same entities, run:', '');
@@ -680,6 +742,12 @@
     L.push('## Troubleshooting', '');
     L.push('| Problem | What to do |', '| --- | --- |');
     L.push('| A port is already allocated | Another program, or another DIAL setup, uses it. Stop the other setup with `docker compose down` in its folder, or change the port in `.env`. |');
+    if (W.keysToAdd(c.state, c.models).some((item) => item.env)) {
+      L.push('| `required variable … is missing a value` | That key is still empty in `.env`. Add it, then run the command again. Every `docker compose` command needs it, even `down`. |');
+    }
+    if (c.models.some((model) => model.provider !== 'ollama')) {
+      L.push('| A provider\'s model answers 401 or 403 | The provider rejects the key. Fix it in `.env`, then run `docker compose up --wait`. See **Check your models**. |');
+    }
     if (engine) L.push('| `permission denied` on `/var/run/docker.sock` | Run the command with `sudo`, or add yourself to the `docker` group: `sudo usermod -aG docker $USER`, then sign out and in again. |');
     if (c.has('keycloak')) L.push('| The sign-in page does not open | Your system must resolve `keycloak.localhost` to your computer. Add the line `127.0.0.1 keycloak.localhost` to ' + sys.hostsFile + '. |');
     if (c.has('chat') || c.has('admin')) L.push('| `431 Request Header Fields Too Large` | Clear the cookies of `localhost` in your browser, then sign in again. |');
@@ -702,8 +770,10 @@
     L.push('## Files', '');
     L.push('| File | What it is |', '| --- | --- |');
     L.push('| `docker-compose.yml` | Which services run, and how they connect |');
-    L.push('| `.env` | Ports, passwords, credentials and model choices |');
+    L.push('| `.env` | Your provider keys, ports, passwords and model choices |');
     L.push('| `core/` | Core\'s settings, and `config.json` with the models and applications to register |');
+    if (importer) L.push('| `core/config-apply/` | The importer, `core-config-apply`: see **How the models get into Core** |');
+    if (W.usedProviders(c.state, c.models).some((provider) => provider.credentialsFile)) L.push('| `credentials/google.json` | Your Vertex AI service account key file, which you save there |');
     if (c.has('keycloak')) L.push('| `keycloak/realm-config.json` | Users, passwords and sign-in clients |');
     if (c.has('analytics')) L.push('| `analytics/` | Log shipping, databases and the dashboard catalog |');
     if (c.has('evaluation')) L.push('| `evaluation/` | Evaluation database setup |');
@@ -778,12 +848,13 @@
       } else if (provider.kind === 'azure' && !/\/openai(\/v1)?$/.test(url)) {
         add('warning', 'Azure AI Foundry\'s base URL ends in /openai/v1, such as https://<resource>.services.ai.azure.com/openai/v1.');
       }
-      const missing = provider.fields.filter((field) => field.env && !field.optional && !String(settings.values[field.env] || '').trim());
+      // Keys are never typed here: the summary and the README list them (W.keysToAdd). The other
+      // required fields, such as Vertex AI's project ID, are.
+      const missing = provider.fields.filter((field) => field.env && !field.secret && W.providerField(provider, field).required &&
+        !String(settings.values[field.env] || '').trim());
       if (missing.length) {
-        add('warning', provider.title + ': ' + missing.map((field) => field.label).join(', ') + ' empty. You can fill ' + (missing.length === 1 ? 'it' : 'them') + ' in .env before the first start.');
-      }
-      if (provider.credentialsFile && !state.credentials) {
-        add('warning', provider.title + ': add your service account key file, or save it as credentials/google.json before the first start.');
+        add('warning', provider.title + ': enter the ' + W.joinList(missing.map((field) => W.labelInText(field.label))) +
+          ', or add ' + (missing.length === 1 ? 'it' : 'them') + ' to .env before the first start.');
       }
     });
     W.PORTS.forEach((port) => {
@@ -832,7 +903,8 @@
   // Everything together
   // ---------------------------------------------------------------------------------------------
 
-  // Returns {files: [{path, content}], services, models, defaults, components, problems, estimate}.
+  // Returns {files: [{path, content}], services, models, defaults, components, problems, estimate,
+  // urls, keys}. `keys`: what the user adds after the download (W.keysToAdd).
   W.generate = function (inputState) {
     const state = W.normalizeState(inputState);
     const components = W.resolve(state.components);
@@ -889,10 +961,6 @@
       file(path, path === REALM_FILE ? buildRealm(c, templates[path]) : templates[path]);
     });
 
-    if (state.providers.vertex.enabled && state.credentials && state.credentials.content) {
-      file('credentials/google.json', state.credentials.content);
-    }
-
     return {
       state: state,
       files: files,
@@ -903,6 +971,7 @@
       problems: problems,
       estimate: estimate,
       urls: urlList(c),
+      keys: W.keysToAdd(state, models),
     };
   };
 })(typeof window !== 'undefined' ? window : globalThis);

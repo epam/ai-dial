@@ -82,7 +82,8 @@ export default function ConfigurationWizard() {
               <div className="panel-head">
                 <h2 id="models-title">Models</h2>
                 <p className="muted">
-                  Keys stay in this page and go only into the downloaded <code>.env</code>.
+                  Local models run without keys. This page never asks for a provider's key: you add
+                  it to the setup&apos;s <code>.env</code> after the download.
                 </p>
               </div>
               <div id="models" />

@@ -1,8 +1,9 @@
 # DIAL configuration wizard: what it is and what it does
 
 The DIAL configuration wizard is a web page that turns a few choices into a folder that starts a
-working DIAL with one command. You choose your computer, the DIAL components and the models
-(with your own keys, if you want), and you download a ZIP. In the unzipped folder,
+working DIAL with one command. You choose your computer, the DIAL components and the models,
+and you download a ZIP. Local models need no keys. A provider's key never goes into the page: you
+add it to the setup's `.env` after the download. In the unzipped folder,
 `docker compose up --wait --remove-orphans` starts DIAL with every service already connected to
 the others, and the models already registered.
 
@@ -46,14 +47,15 @@ The setups are for local development, not for production: see [Limits](#limits).
 
 ```mermaid
 flowchart LR
-    you([You]) --> choices["Choices<br>computer, components,<br>models and keys"]
+    you([You]) --> choices["Choices<br>computer, components,<br>models"]
     choices --> resolve["Add what each<br>component needs"]
     resolve --> models["Build Core's<br>model entries"]
     models --> services["Build the<br>Compose services"]
     services --> files["Write the files<br>compose, .env, README, ..."]
     files --> explore["Explore<br>each file"]
     files --> zip["Download ZIP"]
-    zip --> up["docker compose up<br>--wait --remove-orphans"]
+    zip --> keys["Add the providers'<br>keys to .env"]
+    keys --> up["docker compose up<br>--wait --remove-orphans"]
     up --> dial([DIAL running])
 ```
 
@@ -122,16 +124,22 @@ flowchart RL
 ### Models
 
 - **Ollama**: four listed models (`qwen2.5:0.5b`, `llama3.2:1b`, `all-minilm` for embeddings
-  and `llava` for pictures), and any other tag under **Other Ollama model…**. Ollama runs in Docker, or is the one installed on
+  and `llava` for pictures), and any other tag under **Other Ollama model**. Ollama runs in Docker, or is the one installed on
   the computer.
 - **Providers**: OpenAI, Anthropic, the Google Gemini API and Fireworks AI take an API key. AWS
   Bedrock takes an access key and a region. Google Vertex AI takes a project, a region and a
   service account key file. An OpenAI-compatible server, such as LM Studio, vLLM or OpenRouter,
   takes a URL and an optional key; its **Azure AI Foundry** kind takes the resource's
-  `/openai/v1` URL and its key. Each provider lists its current models to check: GPT-6 Luna,
+  `/openai/v1` URL and its key. The page asks only for what is not secret, such as a region or a
+  URL: in place of a key or a key file, it names the `.env` line or the file where it goes, and
+  lists them in a yellow notice, above the providers and in the summary.
+- **Models of a provider**: each provider lists its current models to check: GPT-6 Luna,
   GPT-6.1 Terra and Sol; Claude 5.5; Gemini 4 Hydrogen, Neon and Carbon; GLM-5.3, GLM-5.3 Flash
-  and DeepSeek V4.1 Flash on Fireworks; and an embedding model each. **Other model ID…** adds
-  one that is not listed.
+  and DeepSeek V4.1 Flash on Fireworks; and an embedding model each. Under them, **Other model ID**
+  is always open for any other ID the provider serves, and the card links to the provider's own
+  list of models. A model added by ID gets a row, with **Calls tools** and **Reads pictures**
+  switches: they start from what the provider's models can do (an OpenAI-compatible server's:
+  neither), and decide the model's Core features.
 - **Model types are never chosen.** Each listed model shows whether it is a chat or an embedding
   model, and what it can do. For an ID you type, the name tells (`embed`, `minilm`, `bge`, `e5`,
   `gte`, ...): everything else is a chat model. The page shows what it detected as you type.
@@ -147,8 +155,9 @@ flowchart RL
   models and the AI Agent Sample's picture model.
 
 The page warns about anything that would fail or lose a feature: Evaluation without an
-embedding model, the AI Agent Sample without a model that calls tools, an empty key, two ports
-that clash. An error blocks the download until it is fixed.
+embedding model, the AI Agent Sample without a model that calls tools, two ports that clash. An
+error blocks the download until it is fixed. Keys are not problems: they are what the user adds
+after the download.
 
 ### Users and ports
 
@@ -168,14 +177,14 @@ admin console.
 | File | What it is |
 | --- | --- |
 | `docker-compose.yml` | The services, with a comment on each, and how they connect |
-| `.env` | Ports, passwords, provider keys, model choices and image versions |
+| `.env` | The provider keys, at the top, empty until you add them; ports, passwords, model choices and image versions |
 | `README.md` | Addresses, users, API and Claude Code examples, troubleshooting, all for the chosen computer |
 | `core/config.json` | Models, applications, API keys and roles to register in Core |
 | `core/settings.json`, `core/gflog.xml`, `core/admin-key.json` | Core's server settings, logging, and Admin's key |
-| `core/config-apply/` | The importer that registers `config.json` in Core |
+| `core/config-apply/` | The importer that registers `config.json` in Core: a shell script and its Dockerfile |
 | `keycloak/`, `analytics/`, `evaluation/`, `mcp-gateway/` | Each component's own files, when it runs |
 | `samples/` | Source of the chosen sample applications |
-| `credentials/google.json` | The Vertex AI key file, when one was added |
+| `credentials/google.json` | The Vertex AI key file, which you save there after the download |
 | `dial-wizard.json` | The choices, without keys. **Open a setup** loads it back into the wizard |
 | `.gitignore` | Keeps `.env`, credentials and Core's data out of Git |
 
@@ -197,16 +206,23 @@ flowchart LR
 
 1. Valkey and Keycloak start; Keycloak creates the DIAL realm and its users.
 2. Core starts, and `core-config-apply` registers every model, application, key and role from
-   `core/config.json` in Core's storage. It fills each `${NAME}`, such as `${OPENAI_API_KEY}`,
-   from `.env` first, so keys never sit in `config.json`.
+   `core/config.json` in Core's storage. It fills each `${NAME}`, such as
+   `${OPENAI_UPSTREAM_KEY}`, from `.env`, so keys never sit in `config.json`. It logs each key
+   masked (its first 4 characters and its length), and stops when one is empty.
 3. `ollama-init` downloads the Ollama models, into Ollama in Docker or the one on the computer.
 4. Model Provider starts once the models exist, so the first request to them works.
 5. The web interfaces and the other services start as the services they need become healthy.
 6. `docker compose up --wait` returns when every service is healthy, or reports the one that is
    not.
 
-Later starts skip step 2 for files already applied, so changes made in Admin are kept. The
-README says how to apply `config.json` again.
+Later starts skip step 2 for files already applied, so changes made in Admin are kept, with one
+exception: the importer keeps a SHA-256 fingerprint of each key, never the key, and when a key
+changes in `.env`, it applies again the entities that use it, and only those. So fixing a wrong
+key takes one line in `.env` and `docker compose up --wait`. The README says how to apply
+`config.json` again.
+
+The importer is a shell script, `core/config-apply/apply-config.sh`, in an Alpine image with
+`curl` and `jq`. It ships in the ZIP, and the setup's README says what it does, step by step.
 
 ### How models reach their providers
 
@@ -252,12 +268,25 @@ also serve the OpenAI Responses API.
 
 ## Keys and privacy
 
-- Keys typed in the page stay in the page. The browser keeps the choices for the next visit,
-  without keys and without the Vertex AI key file. `dial-wizard.json` has no keys either.
+- **The page never asks for a key or a key file.** A secret field of a provider is a read-only
+  slot that names its `.env` variable; the Vertex AI key file is a slot that names
+  `credentials/google.json`. The browser keeps the choices for the next visit, and
+  `dial-wizard.json` holds them for **Open a setup**: neither ever holds a key, and a key in a
+  saved or opened state is dropped (`W.normalizeState`).
+- **The setup asks for each key it needs.** `.env` starts with the keys, empty, each with a
+  comment that says where to get it, and the README's first steps list them. A required key reads
+  `${NAME:?add your … to .env}` in `docker-compose.yml`, so while it is empty, every
+  `docker compose` command stops and names it. Nothing starts with a missing key.
+- **The names are the setup's own**: `ANTHROPIC_UPSTREAM_KEY`, `BEDROCK_ACCESS_KEY_ID`,
+  `VERTEXAI_PROJECT_ID`, never the names that SDKs and tools read, such as `ANTHROPIC_API_KEY`
+  or `AWS_ACCESS_KEY_ID`. Docker Compose prefers the shell's variables over `.env`, and the
+  setup's own README tells Claude Code users to export `ANTHROPIC_API_KEY` with DIAL's key: with
+  the same name, that value would become the Anthropic upstream's key.
+- **Core never shows a stored key**, not even in DIAL Admin (`Upstream.key` is write-only in
+  Core), so the README checks keys by calling each model, and lists what each answer means.
 - Passwords are not keys: the browser and `dial-wizard.json` keep the users' passwords.
 - In the setup, keys are only in `.env` and `credentials/`, which `.gitignore` leaves out of Git.
-- If the shell or system sets a variable with the same name as one in `.env`, such as
-  `OPENAI_API_KEY`, Docker Compose uses that value instead. `.env` and the README say so.
+  The README says to run `chmod 600 .env` on macOS and Linux.
 - The setup's passwords and secrets are local development defaults, listed in `.env` with a
   command to generate your own.
 
@@ -294,11 +323,16 @@ sizes change with every release.
 - `node --test 'tests/*.test.mjs'` builds all 8,192 combinations of components, with Ollama in
   Docker and on the computer. It checks dependencies, one-shot waiters, mounts, `.env`
   variables, model entries and their types, the default model in every service that uses it, the
-  README of each computer, browser detection, and the ZIP. It
-  reads generated setups back through `docker compose config`.
+  README of each computer, browser detection, and the ZIP. It checks that no key ever reaches a
+  generated file, the saved state or `dial-wizard.json`. It reads generated setups back through
+  `docker compose config`, with the keys a user would add, and checks that Compose refuses to
+  start while a key is empty, and that a key exported in the shell for another tool, such as
+  `ANTHROPIC_API_KEY`, never replaces the one in `.env`.
 - `node tests/integration.mjs` starts three setups in Docker and checks every web interface,
   sign-in, the APIs, Ollama models, translated and native Anthropic Messages, the Responses API
-  and model icons. Three more scenarios check a setup without Ollama, whose OpenAI is a stand-in
+  and model icons. It checks that a key added to `.env` reaches the provider, that the importer
+  logs it masked, and that after a key changes in `.env`, `docker compose up --wait` applies
+  again only the model that uses it, which then sends the new key. Three more scenarios check a setup without Ollama, whose OpenAI is a stand-in
   that names the model that answered, so the default model is seen in Chat, Quick Apps and the
   samples; Ollama on the computer; and Gemini and Bedrock with fake credentials, which the
   providers themselves reject.

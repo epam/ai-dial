@@ -13,6 +13,8 @@ const OPTIONAL = W.COMPONENTS.filter((component) => !component.required).map((co
 
 // Folders that Docker creates on the first start, so they need no file in the setup.
 const CREATED_AT_START = ['./core-data', './logs', './credentials'];
+// A plain copy: arrays made inside the wizard's sandbox compare unequal to ordinary ones.
+const plain = (value) => JSON.parse(JSON.stringify(value));
 
 function stateWith(components, extra) {
   const state = W.defaultState();
@@ -144,37 +146,58 @@ test('without Model Provider and Scheduler, Core reads config.json itself', () =
   assert.ok(!result.files.some((file) => file.path.startsWith('core/config-apply/')));
 });
 
-test('provider keys go to .env and reach Core through the importer', () => {
+test('provider keys are added to .env after the download, and Compose requires them', () => {
   const state = stateWith(['model-provider']);
   state.providers.anthropic.enabled = true;
-  state.providers.anthropic.values.ANTHROPIC_API_KEY = "sk-ant-'quoted' $value";
   state.providers.openai.enabled = true;
   const result = W.generate(state);
   const config = JSON.parse(result.files.find((file) => file.path === 'core/config.json').content);
-  assert.equal(config.models['claude-sonnet-5-5'].upstreams[0].key, '${ANTHROPIC_API_KEY}');
+  assert.equal(config.models['claude-sonnet-5-5'].upstreams[0].key, '${ANTHROPIC_UPSTREAM_KEY}');
   assert.deepEqual(Object.keys(config.models['claude-sonnet-5-5'].interfaces).sort(), ['anthropicMessages', 'openaiChatCompletions']);
-  assert.equal(config.models['gpt-6-luna'].upstreams[0].key, '${OPENAI_API_KEY}');
+  assert.equal(config.models['gpt-6-luna'].upstreams[0].key, '${OPENAI_UPSTREAM_KEY}');
   const env = result.files.find((file) => file.path === '.env').content;
-  // A value with a single quote goes in double quotes, where Compose reads \$ as a literal $.
-  assert.match(env, /^ANTHROPIC_API_KEY="sk-ant-'quoted' \\\$value"$/m);
-  assert.match(env, /^OPENAI_API_KEY=$/m);
-  assert.equal(result.services['core-config-apply'].environment.ANTHROPIC_API_KEY, '${ANTHROPIC_API_KEY:-}');
-  assert.ok(result.problems.some((problem) => /OpenAI: API key empty/.test(problem.text)));
+  // The keys come first in .env, empty, each with a comment that says where to get it.
+  assert.match(env, /^# --- Provider keys and credentials -+\n(#.*\n)+# OpenAI API key\. Create a key at platform\.openai\.com, under API keys\.\nOPENAI_UPSTREAM_KEY=\n# Anthropic API key\. Create a key at console\.anthropic\.com\.\nANTHROPIC_UPSTREAM_KEY=\n/m);
+  assert.ok(env.indexOf('ANTHROPIC_UPSTREAM_KEY=') < env.indexOf('DIAL_CORE_PORT='));
+  // While a key is empty, Compose refuses to start, and says which key to add.
+  assert.equal(result.services['core-config-apply'].environment.ANTHROPIC_UPSTREAM_KEY, '${ANTHROPIC_UPSTREAM_KEY:?add your Anthropic API key to .env}');
+  assert.deepEqual(plain(result.keys.map((item) => item.env)), ['OPENAI_UPSTREAM_KEY', 'ANTHROPIC_UPSTREAM_KEY']);
+  // An empty key is not a problem in the page: it is what the user adds after the download.
+  assert.ok(!result.problems.some((problem) => /key/i.test(problem.text)), JSON.stringify(result.problems));
+  // The names are the setup's own: Compose prefers the shell's variables, and tools export
+  // ANTHROPIC_API_KEY and the like, so none of those may reach the setup.
+  const compose = result.files.find((file) => file.path === 'docker-compose.yml').content;
+  assert.doesNotMatch(compose + env, /\$\{(OPENAI|ANTHROPIC|GEMINI|FIREWORKS)_API_KEY|\$\{AWS_|\$\{GCP_/);
 });
 
-test('secrets stay out of saved and shared state', () => {
+test('a provider that is on but registers no model needs no key', () => {
+  const state = stateWith(['model-provider']);
+  state.providers.anthropic.enabled = true;
+  state.providers.anthropic.models = [];
+  const result = W.generate(state);
+  assert.equal(result.keys.length, 0);
+  assert.doesNotMatch(result.files.find((file) => file.path === '.env').content, /ANTHROPIC_UPSTREAM_KEY/);
+});
+
+test('no secret ever reaches the setup, the saved state or dial-wizard.json', () => {
   const state = stateWith(['model-provider']);
   state.providers.openai.enabled = true;
+  // A key and a key file in a state from elsewhere, such as an old saved one.
+  state.providers.openai.values.OPENAI_UPSTREAM_KEY = 'sk-secret';
   state.providers.openai.values.OPENAI_API_KEY = 'sk-secret';
   state.providers.vertex.enabled = true;
-  state.providers.vertex.values.GCP_PROJECT_ID = 'my-project';
+  state.providers.vertex.values.VERTEXAI_PROJECT_ID = 'my-project';
   state.credentials = { name: 'key.json', content: '{"private_key": "secret"}' };
   const saved = JSON.stringify(W.publicState(state));
   assert.doesNotMatch(saved, /sk-secret|private_key/);
   assert.match(saved, /my-project/);
-  const wizardFile = W.generate(state).files.find((file) => file.path === 'dial-wizard.json').content;
-  assert.doesNotMatch(wizardFile, /sk-secret|private_key/);
-  assert.deepEqual(W.normalizeState(JSON.parse(wizardFile)).providers.vertex.values.GCP_PROJECT_ID, 'my-project');
+  const result = W.generate(state);
+  for (const file of result.files) assert.doesNotMatch(file.content, /sk-secret|private_key/, file.path);
+  assert.ok(!result.files.some((file) => file.path.startsWith('credentials/')));
+  const wizardFile = result.files.find((file) => file.path === 'dial-wizard.json').content;
+  assert.deepEqual(W.normalizeState(JSON.parse(wizardFile)).providers.vertex.values.VERTEXAI_PROJECT_ID, 'my-project');
+  // The key file is what the user saves after the download.
+  assert.deepEqual(plain(result.keys.map((item) => item.file || item.env)), ['OPENAI_UPSTREAM_KEY', 'credentials/google.json']);
 });
 
 test('the same model ID from two providers gets two deployment IDs', () => {
@@ -400,10 +423,36 @@ test('the README gives commands for the chosen system', () => {
     assert.doesNotMatch(text, /undefined|NaN|downloads about/, os);
     const keyed = stateWith(['model-provider', 'keycloak'], { os: os });
     keyed.providers.openai.enabled = true;
-    const env = W.generate(keyed).files.find((file) => file.path === '.env').content;
-    assert.match(env, os === 'windows' ? /echo \$env:OPENAI_API_KEY/ : /echo \$OPENAI_API_KEY/, os);
+    const keyedFiles = W.generate(keyed).files;
+    const env = keyedFiles.find((file) => file.path === '.env').content;
     assert.match(env, os === 'windows' ? /Get-Random/ : /openssl rand -hex 32/, os);
+    // The README says to add the key before the first start; chmod does not exist on Windows.
+    const keyedReadme = keyedFiles.find((file) => file.path === 'README.md').content;
+    assert.match(keyedReadme, /^2\. Add your keys\. The wizard never asks for them:\n\n {3}- `OPENAI_UPSTREAM_KEY` in `\.env`, at its top: your OpenAI API key\.$/m, os);
+    assert.match(keyedReadme, /^3\. In (Terminal|PowerShell|a terminal), in this folder, run:/m, os);
+    if (os === 'windows') assert.doesNotMatch(keyedReadme, /chmod/);
+    else assert.match(keyedReadme, /`chmod 600 \.env`/, os);
   }
+});
+
+test('the README says how to check each provider model, and how the importer works', () => {
+  const state = stateWith(['model-provider', 'ollama'], { os: 'mac' });
+  state.providers.anthropic.enabled = true;
+  state.providers.openai.enabled = true;
+  state.providers.openai.models = [{ id: 'gpt-6-luna', type: 'chat' }, { id: 'text-embedding-3-small', type: 'embedding' }];
+  const readme = W.generate(state).files.find((file) => file.path === 'README.md').content;
+  const check = readme.slice(readme.indexOf('## Check your models'), readme.indexOf('## How the models get into Core'));
+  assert.match(check, /curl http:\/\/localhost:8059\/openai\/deployments\/claude-sonnet-5-5\/chat\/completions/);
+  assert.match(check, /curl http:\/\/localhost:8059\/openai\/deployments\/text-embedding-3-small\/embeddings/);
+  // Ollama's models need no key: the README's API example covers them.
+  assert.doesNotMatch(check, /ollama-/);
+  assert.match(readme, /`core-config-apply` is a one-shot service: the shell script `core\/config-apply\/apply-config\.sh`/);
+  assert.match(readme, /Only the\nmodels whose key changed in `\.env` are applied again/);
+  assert.match(readme, /\| `required variable … is missing a value` \|/);
+  assert.match(readme, /- \*\*Provider keys\*\*: change them in `\.env`, then run `docker compose up --wait`\./);
+  // Without provider models, there is nothing to check, and no key to add.
+  const local = W.generate(stateWith(['model-provider', 'ollama'])).files.find((file) => file.path === 'README.md').content;
+  assert.doesNotMatch(local, /## Check your models|Add your keys|missing a value/);
 });
 
 test('memory counts about 2 GB for Core and Model Provider, and no downloads', () => {
@@ -446,11 +495,11 @@ test('models follow Core interfaces routing, as in the models sample', () => {
   // Upstreams name the provider's root, and Core appends each API's path. OpenAI's Chat
   // Completions go to the Responses API, which Model Provider converts them to.
   assert.deepEqual(JSON.parse(JSON.stringify(config.models['gpt-6-luna'].upstreams)), [{
-    id: 'openai', baseUrl: 'https://api.openai.com', key: '${OPENAI_API_KEY}',
+    id: 'openai', baseUrl: 'https://api.openai.com', key: '${OPENAI_UPSTREAM_KEY}',
     interfaces: { openaiChatCompletions: { endpoint: 'https://api.openai.com/v1/responses' }, openaiResponses: {} },
   }]);
   assert.deepEqual(Object.keys(config.models['gpt-6-luna'].interfaces), ['openaiChatCompletions', 'openaiResponses', 'anthropicMessages']);
-  assert.deepEqual(JSON.parse(JSON.stringify(config.models['text-embedding-3-small'].upstreams)), [{ id: 'openai', baseUrl: 'https://api.openai.com', key: '${OPENAI_API_KEY}', interfaces: { openaiEmbeddings: {} } }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(config.models['text-embedding-3-small'].upstreams)), [{ id: 'openai', baseUrl: 'https://api.openai.com', key: '${OPENAI_UPSTREAM_KEY}', interfaces: { openaiEmbeddings: {} } }]);
   assert.equal(config.models['ollama-qwen2.5'].upstreams[0].baseUrl, 'http://ollama:11434');
   assert.equal(config.models['text-embedding-3-small'].embeddingDimensions, 1536);
   assert.equal(config.models.local.upstreams[0].baseUrl, 'http://host.docker.internal:1234');
@@ -458,7 +507,7 @@ test('models follow Core interfaces routing, as in the models sample', () => {
   // Gemini API keys go through the Vertex AI adapter, which serves Gemini 4 as the newest Gemini
   // it knows; Bedrock and Vertex AI keep their own names.
   assert.equal(config.models['gemini-4-hydrogen'].baseUrl, 'http://model-provider:5000/compat/vertexai');
-  assert.deepEqual(JSON.parse(JSON.stringify(config.models['gemini-4-hydrogen'].upstreams[0])), { id: 'gemini', key: '${GEMINI_API_KEY}', extraData: { compatible_model_id: 'gemini-3.8-flash' } });
+  assert.deepEqual(JSON.parse(JSON.stringify(config.models['gemini-4-hydrogen'].upstreams[0])), { id: 'gemini', key: '${GEMINI_UPSTREAM_KEY}', extraData: { compatible_model_id: 'gemini-3.8-flash' } });
   assert.equal(config.models['anthropic.claude-sonnet-5-5'].overrideName, 'us.anthropic.claude-sonnet-5-5');
   assert.equal(config.models['anthropic.claude-sonnet-5-5'].upstreams, undefined);
   assert.equal(config.models['claude-sonnet-5-5-vertex'].overrideName, 'claude-sonnet-5-5@default');
@@ -482,7 +531,33 @@ test('an empty optional key becomes a placeholder the adapter accepts', () => {
   state.providers['openai-compatible'].enabled = true;
   state.providers['openai-compatible'].values.url = 'http://server:8000/v1';
   state.providers['openai-compatible'].models = [{ id: 'm', type: 'chat' }];
-  assert.match(W.generate(state).files.find((file) => file.path === '.env').content, /^OPENAI_COMPATIBLE_API_KEY=none$/m);
+  const result = W.generate(state);
+  assert.match(result.files.find((file) => file.path === '.env').content, /^OPENAI_COMPATIBLE_UPSTREAM_KEY=none$/m);
+  assert.equal(result.services['core-config-apply'].environment.OPENAI_COMPATIBLE_UPSTREAM_KEY, '${OPENAI_COMPATIBLE_UPSTREAM_KEY:-none}');
+  // Optional: nothing to add after the download.
+  assert.equal(result.keys.length, 0);
+});
+
+test('a model added by ID can say that it calls tools and reads pictures', () => {
+  const state = stateWith(['model-provider']);
+  const server = state.providers['openai-compatible'];
+  server.enabled = true;
+  server.values.url = 'http://server:8000/v1';
+  // A server's models claim neither, unless the user says so.
+  server.models = [{ id: 'plain', type: 'chat' }, { id: 'smart', type: 'chat', tools: true, vision: true }];
+  state.providers.anthropic.enabled = true;
+  state.providers.anthropic.models = [{ id: 'claude-next', type: 'chat', vision: false }];
+  const result = W.generate(state);
+  const byId = Object.fromEntries(result.models.map((model) => [model.id, model]));
+  assert.deepEqual([byId.plain.tools, byId.plain.vision], [false, false]);
+  assert.deepEqual([byId.smart.tools, byId.smart.vision], [true, true]);
+  assert.equal(byId.smart.entry.features.toolsSupported, true);
+  assert.deepEqual(plain(byId.smart.entry.inputAttachmentTypes), ['image/png', 'image/jpeg']);
+  // A provider's own default holds until the user says otherwise: Claude calls tools.
+  assert.deepEqual([byId['claude-next'].tools, byId['claude-next'].vision], [true, false]);
+  // The choice is kept in the saved state and in dial-wizard.json.
+  const saved = W.normalizeState(JSON.parse(result.files.find((file) => file.path === 'dial-wizard.json').content));
+  assert.deepEqual(JSON.parse(JSON.stringify(saved.providers['openai-compatible'].models[1])), { id: 'smart', type: 'chat', tools: true, vision: true });
 });
 
 // ------------------------------------------------------------------------------------------------
@@ -496,7 +571,7 @@ const FEATURE_NAMES = new Set(['systemPromptSupported', 'toolsSupported', 'seedS
 
 test('every model lists only the Core features that are true for it', () => {
   const state = everyModelState();
-  state.providers.vertex.values.GCP_PROJECT_ID = 'p';
+  state.providers.vertex.values.VERTEXAI_PROJECT_ID = 'p';
   const config = configOf(state);
   for (const [id, model] of Object.entries(config.models)) {
     if (/-with-interceptor$/.test(id)) continue;
@@ -566,7 +641,7 @@ test('Fireworks AI serves all three APIs itself, without a translator', () => {
     openaiChatCompletions: { mode: 'passthrough' }, openaiResponses: { mode: 'passthrough' }, anthropicMessages: { mode: 'passthrough' },
   });
   assert.deepEqual(JSON.parse(JSON.stringify(glm.upstreams)), [{
-    id: 'fireworks', baseUrl: 'https://api.fireworks.ai/inference', key: '${FIREWORKS_API_KEY}',
+    id: 'fireworks', baseUrl: 'https://api.fireworks.ai/inference', key: '${FIREWORKS_UPSTREAM_KEY}',
     interfaces: { openaiChatCompletions: {}, openaiResponses: {}, anthropicMessages: {} },
   }]);
   assert.deepEqual(glm.features.reasoningEfforts, ['low', 'medium', 'high']);
@@ -574,9 +649,9 @@ test('Fireworks AI serves all three APIs itself, without a translator', () => {
   assert.equal(glm.inputAttachmentTypes, undefined);
   assert.equal(glm.iconUrl, undefined);
   assert.deepEqual(Object.keys(config.models['qwen3-embedding-8b'].upstreams[0].interfaces), ['openaiEmbeddings']);
-  // The key reaches the importer from .env.
-  assert.equal(result.services['core-config-apply'].environment.FIREWORKS_API_KEY, '${FIREWORKS_API_KEY:-}');
-  assert.match(result.files.find((file) => file.path === '.env').content, /^FIREWORKS_API_KEY=$/m);
+  // The key reaches the importer from .env, where the user adds it.
+  assert.equal(result.services['core-config-apply'].environment.FIREWORKS_UPSTREAM_KEY, '${FIREWORKS_UPSTREAM_KEY:?add your Fireworks AI API key to .env}');
+  assert.match(result.files.find((file) => file.path === '.env').content, /^FIREWORKS_UPSTREAM_KEY=$/m);
 });
 
 test('Gemini 4 is served as the newest Gemini that Model Provider knows', () => {
@@ -618,7 +693,7 @@ test('Azure AI Foundry is a kind of OpenAI-compatible server', () => {
   assert.equal(gpt.overrideName, 'gpt-6.1-terra');
   assert.equal(gpt.provider, 'Microsoft Azure');
   assert.deepEqual(JSON.parse(JSON.stringify(gpt.upstreams)), [{
-    id: 'azure', baseUrl: root, key: '${OPENAI_COMPATIBLE_API_KEY}',
+    id: 'azure', baseUrl: root, key: '${OPENAI_COMPATIBLE_UPSTREAM_KEY}',
     interfaces: { openaiChatCompletions: { endpoint: root + '/v1/responses' }, openaiResponses: {} },
   }]);
   assert.deepEqual(gpt.inputAttachmentTypes, ['image/png', 'image/jpeg']);
@@ -633,8 +708,9 @@ test('Azure AI Foundry is a kind of OpenAI-compatible server', () => {
   }
   assert.deepEqual(JSON.parse(JSON.stringify(config.models['text-embedding-3-small'].upstreams[0].interfaces)), { openaiEmbeddings: {} });
   assert.ok(result.models.some((model) => model.id === 'gpt-6.1-terra' && model.providerTitle === 'Azure AI Foundry'));
-  // Its key is required: an empty one is a warning, and no placeholder hides it.
-  assert.ok(result.problems.some((problem) => /Azure AI Foundry: API key empty/.test(problem.text)));
+  // Its key is required: no placeholder hides it, and Compose asks for it by Foundry's name.
+  assert.ok(result.keys.some((item) => item.env === 'OPENAI_COMPATIBLE_UPSTREAM_KEY' && item.label === 'Azure AI Foundry API key'));
+  assert.equal(result.services['core-config-apply'].environment.OPENAI_COMPATIBLE_UPSTREAM_KEY, '${OPENAI_COMPATIBLE_UPSTREAM_KEY:?add your Azure AI Foundry API key to .env}');
   // A URL without /openai/v1 is a warning.
   settings.values.url = 'https://my-resource.services.ai.azure.com';
   assert.ok(W.generate(state).problems.some((problem) => /ends in \/openai\/v1/.test(problem.text)));

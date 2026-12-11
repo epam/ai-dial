@@ -283,27 +283,21 @@
     return '<div class="card card--wide card--open">' + cardHead('ollama', 'Local models', 'Ollama', tabs) +
       '<div class="card-body">' + macHint + '<p class="help">' + modeHelp + '</p>' +
       '<div class="model-list">' + options + extra + '</div>' +
-      '<div class="field">' + renderAdder('ollama', 'mistral:7b', true) + '</div>' +
+      '<div class="field">' + renderAdder('ollama', 'mistral:7b') + '</div>' +
       '</div></div>';
   }
 
-  // The field for a model ID that is not listed. Where models are listed, it stays behind a link
-  // until asked for: the listed ones need no typing. `id` is a provider ID, or 'ollama'.
-  const openAdders = new Set();
-
-  function renderAdder(id, placeholder, hidable) {
+  // The field for a model ID that is not listed. Always open: a model the page does not list is
+  // as welcome as a listed one. `id` is a provider ID, or 'ollama'.
+  function renderAdder(id, placeholder) {
     const ollama = id === 'ollama';
-    if (hidable && !openAdders.has(id)) {
-      return '<div><button type="button" class="link-button" data-show-add="' + id + '" data-key="show-add-' + id + '">+ ' +
-        (ollama ? 'Other Ollama model…' : 'Other model ID…') + '</button></div>';
-    }
     const input = ollama
-      ? '<input type="text" placeholder="' + esc(placeholder) + '" data-add-ollama-input data-key="add-ollama-input" spellcheck="false" autocomplete="off">' +
+      ? '<input type="text" placeholder="' + esc(placeholder) + '" aria-label="Other Ollama model" data-add-ollama-input data-key="add-ollama-input" spellcheck="false" autocomplete="off">' +
         '<button type="button" class="button button--secondary button--outline" data-add-ollama data-key="add-ollama">Add</button>'
-      : '<input type="text" placeholder="' + esc(placeholder) + '" data-add-model-input="' + id + '" data-key="add-model-' + id + '" spellcheck="false" autocomplete="off">' +
+      : '<input type="text" placeholder="' + esc(placeholder) + '" aria-label="Other model ID" data-add-model-input="' + id + '" data-key="add-model-' + id + '" spellcheck="false" autocomplete="off">' +
         '<button type="button" class="button button--secondary button--outline" data-add-model="' + id + '" data-key="add-model-button-' + id + '">Add</button>';
-    const close = hidable ? '<button type="button" class="button button--link" data-hide-add="' + id + '" data-key="hide-add-' + id + '">Cancel</button>' : '';
-    return '<div class="inline-add' + (hidable ? ' closable' : '') + '">' + input + close + '</div>' +
+    return '<span class="add-label">' + (ollama ? 'Other Ollama model' : 'Other model ID') + '</span>' +
+      '<div class="inline-add">' + input + '</div>' +
       '<span class="add-hint" data-model-hint="' + id + '">' + esc(ollama ? OLLAMA_HINT : MODEL_HINT) + '</span>';
   }
 
@@ -318,6 +312,13 @@
       '</div>' + (provider.note ? '<p class="help">' + esc(provider.note) + '</p>' : '');
   }
 
+  // Where a secret goes instead of a field: the page never asks for one. `name` is the .env
+  // variable, or a file in the setup's folder.
+  function keySlot(label, name, where, optional) {
+    return '<div class="field"><span>' + esc(label) + (optional ? ' <span class="optional">(optional)</span>' : '') + '</span>' +
+      '<div class="key-slot"><code>' + esc(name) + '</code><span>' + esc(where) + '</span></div></div>';
+  }
+
   function renderProvider(listed) {
     const settings = state.providers[listed.id];
     const provider = W.withKind(listed, settings);
@@ -326,41 +327,57 @@
     if (on) {
       const fields = provider.fields.map((field) => {
         const name = field.env || field.name;
+        if (field.secret) {
+          const info = W.providerField(provider, field, settings);
+          return keySlot(field.label, name, info.fallback ? 'in .env, after the download; leave ' + info.fallback + ' if the server needs no key' : 'in .env, after the download', field.optional);
+        }
         const value = settings.values[name] || '';
         // The label and its "(optional)" stay on one line, so fields side by side line up.
         return '<label class="field"><span>' + esc(field.label) + (field.optional ? ' <span class="optional">(optional)</span>' : '') + '</span>' +
-          '<input type="' + (field.secret ? 'password' : 'text') + '" value="' + esc(value) + '" placeholder="' + esc(field.placeholder || '') + '"' +
+          '<input type="text" value="' + esc(value) + '" placeholder="' + esc(field.placeholder || '') + '"' +
           ' data-provider-field="' + provider.id + '" data-field="' + esc(name) + '" data-key="field-' + provider.id + '-' + esc(name) + '" autocomplete="off" spellcheck="false"></label>';
       }).join('');
-      let credentials = '';
-      if (provider.credentialsFile) {
-        credentials = state.credentials
-          ? '<div class="field">Service account key file<div class="toggle-chips"><button type="button" class="toggle-chip" aria-pressed="true" data-credentials-remove data-key="credentials-remove" title="Remove">' + esc(state.credentials.name) + '<span class="remove" aria-hidden="true">&times;</span></button></div></div>'
-          : '<label class="field"><span>Service account key file <span class="optional">(saved as credentials/google.json)</span></span><input type="file" accept=".json,application/json" data-credentials data-key="credentials"></label>';
-      }
+      const credentials = provider.credentialsFile ? keySlot('Service account key file', 'credentials/google.json', 'save it there, after the download') : '';
       // The provider's listed models, with their types: the user only picks.
-      // Models added by ID follow, checked; unchecking one removes it.
-      const option = (model, checked, added) => {
+      const option = (model, checked) => {
         const abilities = W.modelAbilities(provider, model);
         const kind = model.type === 'embedding' ? 'Embeddings'
           : ['Chat'].concat(abilities.tools ? ['tools'] : [], abilities.vision ? ['pictures'] : []).join(', ');
-        return '<label class="model-option"' + (added ? ' title="Added by ID. Uncheck to remove it."' : '') + '>' +
+        return '<label class="model-option">' +
           '<input type="checkbox" data-model-toggle="' + provider.id + '" data-model-id="' + esc(model.id) + '" data-model-type="' + model.type + '" data-key="model-' + provider.id + '-' + esc(model.id) + '"' + (checked ? ' checked' : '') + '>' +
-          '<span><code>' + esc(model.id) + '</code><small>' + kind + (added ? ' · added by ID' : '') + '</small></span></label>';
+          '<span><code>' + esc(model.id) + '</code><small>' + kind + '</small></span></label>';
       };
-      const known = provider.models.map((model) => option(model, settings.models.some((item) => item.id === model.id), false));
-      const custom = settings.models.filter((model) => !provider.models.some((item) => item.id === model.id))
-        .map((model) => option(model, true, true));
-      const options = known.concat(custom).join('');
+      const listedOptions = provider.models.map((model) => option(model, settings.models.some((item) => item.id === model.id))).join('');
+      // Models added by ID: one row each, with what the model can do, which the user says.
+      const added = settings.models.filter((model) => !provider.models.some((item) => item.id === model.id)).map((model) => {
+        const key = 'added-' + provider.id + '-' + model.id;
+        const abilities = W.modelAbilities(provider, model);
+        const ability = (name, label, checked) => '<label class="role-option"><input type="checkbox" data-model-ability="' + name + '" data-provider="' + provider.id + '" data-model-id="' + esc(model.id) + '" data-key="' + esc(key) + '-' + name + '"' +
+          (checked ? ' checked' : '') + '>' + label + '</label>';
+        const can = model.type === 'chat'
+          ? '<span class="user-roles" role="group" aria-label="What ' + esc(model.id) + ' can do">' + ability('tools', 'Calls tools', abilities.tools) + ability('vision', 'Reads pictures', abilities.vision) + '</span>'
+          : '<span></span>';
+        return '<div class="added-model"><code>' + esc(model.id) + '</code>' +
+          '<span class="muted">' + (model.type === 'chat' ? 'Chat' : 'Embeddings') + '</span>' + can +
+          '<button type="button" class="icon-button" data-model-remove="' + provider.id + '" data-model-id="' + esc(model.id) + '" data-key="' + esc(key) + '-remove" aria-label="Remove ' + esc(model.id) + '" title="Remove">&times;</button></div>';
+      }).join('');
+      // What the list holds, and where to find any other model ID: the provider's own list.
+      const where = provider.modelsUrl ? ' <a href="' + esc(provider.modelsUrl) + '" target="_blank" rel="noopener">' + esc(provider.title) + '\'s model list</a> has the others.' : '';
+      const status = provider.models.length
+        ? 'Check the listed models, or add any other ID that ' + esc(provider.title) + ' serves.' + where
+        : 'Add the ID of each model the server serves.';
+      // A Fireworks AI ID starts with its account path: the placeholder shows it.
+      const path = provider.models.length ? (/^.*\//.exec(provider.models[0].id) || [''])[0] : '';
       body = '<div class="card-body"><p class="help">' + esc(listed.help) + '</p>' + renderKinds(listed, provider) +
         (fields || credentials ? '<div class="fields">' + fields + credentials + '</div>' : '') +
-        '<div class="field">Models' + (options ? '<div class="model-list">' + options + '</div>' : '') +
-        // A server's models are unknown, so its field is always open.
-        renderAdder(provider.id, 'Model ID', provider.models.length > 0) + '</div></div>';
+        '<div class="field">Models<p class="help models-status">' + status + '</p>' +
+        (listedOptions ? '<div class="model-list">' + listedOptions + '</div>' : '') +
+        (added ? '<div class="added-models">' + added + '</div>' : '') + '</div>' +
+        '<div class="field">' + renderAdder(provider.id, path ? path + '…' : 'Model ID') + '</div></div>';
     }
-    // The type label above the name says how many models the provider lists.
+    // The type label above the name: how many models the provider lists, and that any other ID works.
     const count = provider.models.length;
-    const label = count ? count + (count === 1 ? ' model' : ' models') : 'Any model ID';
+    const label = count ? count + (count === 1 ? ' model' : ' models') + ' · any ID' : 'Any model ID';
     const toggle = '<span class="switch"><input type="checkbox" data-provider-toggle="' + listed.id + '" data-key="provider-' + listed.id + '"' +
       (on ? ' checked' : '') + ' aria-label="' + esc(listed.title) + '"><span></span></span>';
     // Off, the provider is a card in the grid, and a click anywhere on it turns it on. On, it takes
@@ -379,11 +396,23 @@
     const others = W.PROVIDERS.filter((provider) => !state.providers[provider.id].enabled);
     return renderOllama() +
       '<p class="alert alert--secondary models-note">Every chat model also serves the Anthropic Messages API, so Claude Code can use any of them. The README of your setup shows how.</p>' +
-      '<section class="group"><div class="group-head"><h3>Providers</h3></div>' +
+      '<section class="group"><div class="group-head"><h3>Providers</h3><p>Their keys never go into this page: you add them to the setup after the download.</p></div>' +
+      renderKeysNotice('alert alert--warning keys-notice') +
       (enabled.length ? '<div class="provider-list">' + enabled.map(renderProvider).join('') + '</div>' : '') +
       (others.length ? '<div class="card-grid">' + others.map(renderProvider).join('') + '</div>' : '') +
       '</section>' +
       '<div id="defaults">' + renderDefaults() + '</div>';
+  }
+
+  // What to add after the download, before the first start (W.keysToAdd): a yellow notice, above
+  // the providers and in the summary. Nothing when no key is needed.
+  function renderKeysNotice(classes) {
+    if (!result.keys.length) return '';
+    const items = result.keys.map((item) => '<li>' + (item.env
+      ? '<code>' + esc(item.env) + '</code> in <code>.env</code>: your ' + esc(item.label)
+      : 'Your ' + esc(item.label) + ', saved as <code>' + esc(item.file) + '</code>') + '</li>').join('');
+    return '<div class="' + classes + '"><strong>Add after the download.</strong> This page never asks for keys. Before the first start, add:' +
+      '<ul>' + items + '</ul>' + (result.keys.some((item) => item.env) ? 'While a key is empty, <code>docker compose up</code> stops and names it.' : '') + '</div>';
   }
 
   function modelSelect(role, label, models, help) {
@@ -497,13 +526,14 @@
       '<div class="stat" title="About ' + estimate.memoryGb.toFixed(1) + ' GB in use, and room for peaks"><b>' + estimate.dockerMemoryGb + ' GB</b><span>memory for Docker</span></div>' +
       '</div>' +
       (problems ? '<ul class="problems">' + problems + '</ul>' : '') +
+      renderKeysNotice('alert alert--warning keys-notice keys-notice--summary') +
       '<div class="actions">' + renderActions() + '</div>' +
-      '<div class="summary-section"><h3>Then, in the unzipped folder, run in ' + ({ mac: 'Terminal', windows: 'PowerShell', linux: 'a terminal' })[state.os] + '</h3>' +
+      '<div class="summary-section"><h3>Then, in the unzipped folder, ' + (result.keys.length ? 'add the keys, and ' : '') + 'run in ' + ({ mac: 'Terminal', windows: 'PowerShell', linux: 'a terminal' })[state.os] + '</h3>' +
       // Each word stays whole when the command wraps: no break inside --remove-orphans.
       '<div class="command">' + RUN_COMMAND.split(' ').map((word) => '<span>' + esc(word) + '</span>').join(' ') + '</div></div>' +
       defaultModel +
       '<div class="summary-section"><h3>Opens at</h3><ul class="summary-list">' + urls + '</ul></div>' +
-      '<p class="privacy">Everything happens in this page: nothing is uploaded. Your choices are kept in this browser, without keys.</p>' +
+      '<p class="privacy">Everything happens in this page: nothing is uploaded, and it never asks for keys. Your choices are kept in this browser.</p>' +
       '</div>';
   }
 
@@ -543,7 +573,7 @@
     const folder = result.state.project;
     const bytes = W.zip.build(result.files.map((file) => ({ path: folder + '/' + file.path, content: file.content })));
     saveBlob(new Blob([bytes], { type: 'application/zip' }), folder + '.zip');
-    toast('Downloaded ' + folder + '.zip. Unzip it, then run ' + RUN_COMMAND + ' in the folder.');
+    toast('Downloaded ' + folder + '.zip. Unzip it, ' + (result.keys.length ? 'add your keys as its README says, ' : '') + 'then run ' + RUN_COMMAND + ' in the folder.');
   }
 
   function copyText(text) {
@@ -589,13 +619,6 @@
     if (input) input.focus();
   }
 
-  function closeAdder(id) {
-    openAdders.delete(id);
-    render(['models']);
-    const link = page.querySelector('[data-show-add="' + id + '"]');
-    if (link) link.focus();
-  }
-
   // Adds a model by ID. An ID the provider lists is checked in the list instead. The field stays
   // open for the next one.
   function addProviderModel(providerId) {
@@ -635,6 +658,53 @@
     focusAdder('ollama');
   }
 
+  // Start over takes two clicks, not window.confirm: some browsers answer a confirm with "Cancel"
+  // without showing it, such as an editor's built-in preview, or one told to stop this site's
+  // dialogs, and then nothing would be cleared. The first click arms the button for a few seconds;
+  // a click anywhere else disarms it.
+  const RESET_LABEL = 'Start over';
+  const RESET_ARMED_LABEL = 'Click again to clear all';
+  let resetTimer = null;
+
+  function resetButton() {
+    return page.querySelector('[data-action="reset"]');
+  }
+
+  function disarmReset() {
+    clearTimeout(resetTimer);
+    const button = page && resetButton();
+    if (!button || !('armed' in button.dataset)) return;
+    delete button.dataset.armed;
+    button.textContent = RESET_LABEL;
+  }
+
+  function armReset(button) {
+    button.dataset.armed = '';
+    button.textContent = RESET_ARMED_LABEL;
+    toast('Click again to clear every choice, or anywhere else to keep them.');
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(disarmReset, 5000);
+  }
+
+  // Everything back to a first visit: the choices, their saved copy in the browser, and what the
+  // page shows besides them.
+  function startOver() {
+    disarmReset();
+    currentFile = 'docker-compose.yml';
+    const details = $('advanced-details');
+    if (details) details.open = false;
+    update(() => {
+      state = W.defaultState(DETECTED);
+    });
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch (error) {
+      // Blocked storage held nothing to clear.
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    toast('Started over: every choice is back to its default.');
+  }
+
   function onClick(event) {
     // A click on the backdrop closes the dialog.
     if (event.target === $('explore')) {
@@ -642,26 +712,22 @@
       return;
     }
     const target = event.target.closest('button, [data-action]');
+    if (!target || target.dataset.action !== 'reset') disarmReset();
     if (!target) return;
     const data = target.dataset;
     if (data.enable) {
       update((s) => {
         if (!s.components.includes(data.enable)) s.components.push(data.enable);
       });
-    } else if (data.showAdd) {
-      openAdders.add(data.showAdd);
-      render(['models']);
-      focusAdder(data.showAdd);
-    } else if (data.hideAdd) {
-      closeAdder(data.hideAdd);
     } else if (data.addModel) {
       addProviderModel(data.addModel);
     } else if ('addOllama' in data) {
       addOllamaModel();
-    } else if ('credentialsRemove' in data) {
+    } else if (data.modelRemove) {
       update((s) => {
-        s.credentials = null;
+        s.providers[data.modelRemove].models = s.providers[data.modelRemove].models.filter((model) => model.id !== data.modelId);
       });
+      focusAdder(data.modelRemove);
     } else if (data.file) {
       currentFile = data.file;
       renderExplore();
@@ -690,10 +756,8 @@
       const file = result.files.find((item) => item.path === currentFile);
       saveBlob(new Blob([file.content], { type: 'text/plain' }), file.path.split('/').pop());
     } else if (data.action === 'reset') {
-      if (!window.confirm('Start over? Your choices and the keys typed in this page are cleared.')) return;
-      update(() => {
-        state = W.defaultState(DETECTED);
-      });
+      if ('armed' in data) startOver();
+      else armReset(target);
     }
   }
 
@@ -731,11 +795,17 @@
         }
       });
     } else if (data.modelToggle) {
-      // A listed model is chosen or not; a model added by ID goes away when unchecked.
+      // A listed model is chosen or not.
       update((s) => {
         const settings = s.providers[data.modelToggle];
         settings.models = settings.models.filter((model) => model.id !== data.modelId);
         if (target.checked) settings.models.push({ id: data.modelId, type: data.modelType });
+      });
+    } else if (data.modelAbility) {
+      // What a model added by ID can do: call tools, read pictures.
+      update((s) => {
+        const model = s.providers[data.provider].models.find((item) => item.id === data.modelId);
+        if (model) model[data.modelAbility] = target.checked;
       });
     } else if (data.ollamaRemove) {
       update((s) => {
@@ -762,19 +832,6 @@
       update((s) => {
         s.defaults[data.default] = target.value;
       });
-    } else if ('credentials' in data && target.files && target.files[0]) {
-      const file = target.files[0];
-      file.text().then((content) => {
-        try {
-          JSON.parse(content);
-        } catch (error) {
-          toast(file.name + ' is not a JSON key file.');
-          return;
-        }
-        update((s) => {
-          s.credentials = { name: file.name, content: content };
-        });
-      });
     } else if (target.id === 'load-file' && target.files && target.files[0]) {
       const file = target.files[0];
       file.text().then((content) => {
@@ -785,13 +842,6 @@
           toast(file.name + ' is not a setup from this wizard.');
           return;
         }
-        // The file has no keys: keep the ones typed in this page.
-        W.PROVIDERS.forEach((provider) => {
-          provider.fields.filter((field) => field.secret).forEach((field) => {
-            loaded.providers[provider.id].values[field.env] = state.providers[provider.id].values[field.env];
-          });
-        });
-        loaded.credentials = state.credentials;
         // The computer stays this one, whichever computer the setup was made on.
         loaded.os = state.os;
         loaded.docker = state.docker;
@@ -844,14 +894,7 @@
 
   function onKeydown(event) {
     const data = event.target.dataset || {};
-    if (event.key === 'Escape' && (data.addModelInput || 'addOllamaInput' in data)) {
-      const id = data.addModelInput || 'ollama';
-      if (openAdders.has(id)) {
-        event.preventDefault();
-        closeAdder(id);
-      }
-      return;
-    }
+    if (event.key === 'Escape') disarmReset();
     if (event.key !== 'Enter') return;
     if (data.addModelInput) {
       event.preventDefault();
@@ -875,7 +918,6 @@
     state = loadState();
     result = W.generate(state);
     currentFile = 'docker-compose.yml';
-    openAdders.clear();
     element.addEventListener('click', onClick);
     element.addEventListener('change', onChange);
     element.addEventListener('input', onInput);
@@ -891,6 +933,7 @@
       window.removeEventListener('resize', onResize);
       cancelAnimationFrame(fitFrame);
       clearTimeout(toastTimer);
+      disarmReset();
       const dialog = element.querySelector('#explore');
       if (dialog && dialog.open) dialog.close();
       if (page === element) page = null;

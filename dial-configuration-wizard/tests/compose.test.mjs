@@ -23,17 +23,29 @@ try {
   docker = false;
 }
 
-// Resolves ${NAME:-default} and $$ the way Compose does, from the generated .env. A default can
-// hold another reference, ${NAME:-${OTHER:-default}}: the innermost goes first.
+// Resolves ${NAME:-default}, ${NAME:?message} and $$ the way Compose does, from the generated
+// .env. A default can hold another reference, ${NAME:-${OTHER:-default}}: the innermost goes first.
 function interpolate(text, env) {
   const ESCAPED = '\u0000';
   let result = text.replace(/\$\$/g, ESCAPED);
   for (let before = null; before !== result;) {
     before = result;
-    result = result.replace(/\$\{([A-Za-z0-9_]+)(?::-([^${}]*))?\}/g, (match, name, fallback) =>
-      (env[name] !== undefined && env[name] !== '' ? env[name] : fallback || ''));
+    result = result.replace(/\$\{([A-Za-z0-9_]+)(?::([-?])([^${}]*))?\}/g, (match, name, kind, fallback) => {
+      if (env[name] !== undefined && env[name] !== '') return env[name];
+      if (kind === '?') throw new Error('required variable ' + name + ' is missing a value: ' + fallback);
+      return fallback || '';
+    });
   }
   return result.replace(new RegExp(ESCAPED, 'g'), '$');
+}
+
+// What the user does after the download: a value for each key that the setup asks for in .env.
+function addKeys(result) {
+  const env = result.files.find((file) => file.path === '.env');
+  for (const item of result.keys.filter((key) => key.env)) {
+    env.content = env.content.replace(new RegExp('^' + item.env + '=$', 'm'), item.env + '=test-' + item.env.toLowerCase());
+  }
+  return result;
 }
 
 function readEnv(text) {
@@ -58,7 +70,7 @@ function expectedEnvironment(environment, env) {
   return result;
 }
 
-function composeConfig(result) {
+function composeConfig(result, extraEnv) {
   const folder = mkdtempSync(join(tmpdir(), 'dial-wizard-'));
   try {
     for (const file of result.files) {
@@ -66,14 +78,15 @@ function composeConfig(result) {
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, file.content);
     }
-    return JSON.parse(execFileSync('docker', ['compose', 'config', '--format', 'json'], { cwd: folder, env: CLEAN_ENV, stdio: ['ignore', 'pipe', 'pipe'] }).toString());
+    const env = Object.assign({}, CLEAN_ENV, extraEnv || {});
+    return JSON.parse(execFileSync('docker', ['compose', 'config', '--format', 'json'], { cwd: folder, env: env, stdio: ['ignore', 'pipe', 'pipe'] }).toString());
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 }
 
 function check(state, label) {
-  const result = W.generate(state);
+  const result = addKeys(W.generate(state));
   const config = composeConfig(result);
   const env = readEnv(result.files.find((file) => file.path === '.env').content);
   assert.deepEqual(Object.keys(config.services).sort(), Object.keys(result.services).sort(), label + ': services');
@@ -116,28 +129,49 @@ test('each component on its own reads back unchanged', { skip: !docker && 'Docke
   }
 });
 
-test('providers, keys with special characters and custom ports read back unchanged', { skip: !docker && 'Docker is not available' }, () => {
+test('providers, passwords with special characters and custom ports read back unchanged', { skip: !docker && 'Docker is not available' }, () => {
   const state = everything();
   W.PROVIDERS.forEach((provider) => {
     state.providers[provider.id].enabled = true;
   });
   state.providers['openai-compatible'].values.url = 'http://host.docker.internal:1234/v1';
   state.providers['openai-compatible'].models = [{ id: 'local-model', type: 'chat' }];
-  state.providers.anthropic.values.ANTHROPIC_API_KEY = `sk-ant-'quoted' "double" $dollar \\back #hash`;
-  state.providers.openai.values.OPENAI_API_KEY = 'sk-plain_KEY-123';
-  state.providers.bedrock.values.AWS_SECRET_ACCESS_KEY = 'abc/def+ghi=';
+  state.providers.vertex.values.VERTEXAI_PROJECT_ID = 'my-project';
   state.ports = { DIAL_CHAT_PORT: 9055, KC_PORT: 9058 };
   state.ollama.extra = ['mistral:7b'];
   state.users = [{ name: 'alice', password: `p'w "x" $y #z`, roles: ['user', 'admin'] }];
   const { config } = check(state, 'everything with providers');
+  // The keys the user added to .env reach the importer and Model Provider, under the names the
+  // services read.
   const apply = config.services['core-config-apply'].environment;
-  assert.equal(apply.ANTHROPIC_API_KEY.replace(/\$\$/g, '$'), `sk-ant-'quoted' "double" $dollar \\back #hash`);
-  assert.equal(apply.OPENAI_API_KEY, 'sk-plain_KEY-123');
-  assert.equal(config.services['model-provider'].environment.AWS_SECRET_ACCESS_KEY, 'abc/def+ghi=');
+  assert.equal(apply.ANTHROPIC_UPSTREAM_KEY, 'test-anthropic_upstream_key');
+  assert.equal(apply.OPENAI_UPSTREAM_KEY, 'test-openai_upstream_key');
+  assert.equal(apply.OPENAI_COMPATIBLE_UPSTREAM_KEY, 'none');
+  const provider = config.services['model-provider'].environment;
+  assert.equal(provider.AWS_SECRET_ACCESS_KEY, 'test-bedrock_secret_access_key');
+  assert.equal(provider.AWS_SESSION_TOKEN, '');
+  assert.equal(provider.AWS_DEFAULT_REGION, 'us-east-1');
+  assert.equal(provider.GCP_PROJECT_ID, 'my-project');
   // An added user's password reaches Keycloak as it was typed.
   assert.equal(config.services.keycloak.environment.DIAL_USER_ALICE_PASSWORD.replace(/\$\$/g, '$'), `p'w "x" $y #z`);
   assert.equal(config.services.chat.environment.AUTH_KEYCLOAK_HOST, 'http://keycloak.localhost:9058/realms/dial');
   assert.ok(config.services.chat.ports.some((port) => port.published === '9055'));
+});
+
+test('Compose refuses to start while a key is empty, and names it', { skip: !docker && 'Docker is not available' }, () => {
+  const state = W.defaultState();
+  state.providers.anthropic.enabled = true;
+  const result = W.generate(state);
+  assert.throws(() => composeConfig(result), (error) =>
+    /required variable ANTHROPIC_UPSTREAM_KEY is missing a value: add your Anthropic API key to \.env/.test(String(error.stderr)));
+});
+
+test('a key that the shell exports for another tool never replaces the one in .env', { skip: !docker && 'Docker is not available' }, () => {
+  // Claude Code reads ANTHROPIC_API_KEY, and the setup's README sets it to DIAL's key.
+  const state = W.defaultState();
+  state.providers.anthropic.enabled = true;
+  const config = composeConfig(addKeys(W.generate(state)), { ANTHROPIC_API_KEY: 'dial_api_key', OPENAI_API_KEY: 'sk-other' });
+  assert.equal(config.services['core-config-apply'].environment.ANTHROPIC_UPSTREAM_KEY, 'test-anthropic_upstream_key');
 });
 
 test('random combinations read back unchanged', { skip: !docker && 'Docker is not available' }, () => {

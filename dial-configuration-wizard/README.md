@@ -20,10 +20,12 @@ says how to use it, test it and change it.
    Linux, also choose Docker Engine or Docker Desktop.
 3. Under **Components**, turn components on or off. Anything a component needs is added for
    you, and marked **Added for …**.
-4. Under **Models**, choose local Ollama models, and turn on the providers you have keys for.
+4. Under **Models**, choose local Ollama models, and turn on the providers you want. The page
+   never asks for their keys: a yellow notice lists the `.env` lines to fill after the download.
 5. Under **Users and ports**, if you need to, change the default users' password, add users
    with roles, or change ports.
-6. Click **Download ZIP**, unzip it, and in the unzipped folder run:
+6. Click **Download ZIP**, and unzip it. Add the keys the page listed to `.env` in the unzipped
+   folder, at its top, then run:
 
    ```sh
    docker compose up --wait --remove-orphans
@@ -73,8 +75,10 @@ the Scheduler settings only with Scheduler, and Admin shows Analytics only with 
 
 - **Ollama** runs in Docker, or uses **Ollama installed on this computer**. On a Mac, choose
   the second: Ollama on the Mac uses the GPU, while Ollama in Docker has only the CPU.
-- **OpenAI, Anthropic, Google Gemini API, Fireworks AI**: an API key.
-- **AWS Bedrock, Google Vertex AI**: cloud credentials, read by Model Provider.
+- **OpenAI, Anthropic, Google Gemini API, Fireworks AI**: an API key, in `.env`.
+- **AWS Bedrock**: an access key, in `.env`, and a region. **Google Vertex AI**: a project and a
+  region, and a service account key file saved as `credentials/google.json`. Model Provider
+  reads them.
 - **OpenAI-compatible server**: LM Studio, vLLM, OpenRouter, or any server with the OpenAI API.
   Its **Azure AI Foundry** kind takes the resource's `/openai/v1` URL and key, and suggests
   deployments.
@@ -92,12 +96,15 @@ model, with what it can do (tools, pictures).
 | Google Vertex AI | The three Gemini 4 models, `claude-sonnet-5-5@default`, `gemini-embedding-2` |
 | Azure AI Foundry | The three GPT-6 models, `DeepSeek-V4-Pro`, `text-embedding-3-small` |
 
-You only check the ones you want. **Other model ID…** opens a field for an ID that is not listed;
-an OpenAI-compatible server lists none, so its field is always open. You never choose the type:
-for an ID you type, the name tells (`embed`, `minilm`, `bge`, `e5`, `gte`, ...), so
-`text-embedding-3-large` or `bge-m3` are embedding models, and the rest chat models
-(`W.inferModelType` in `app/models.js`). The same goes for Ollama tags under **Other Ollama
-model…**.
+You only check the ones you want. Under them, **Other model ID** is always open, for any ID the
+provider serves; the card links to the provider's own list of models (`modelsUrl` in
+`app/catalog.js`). A model added by ID gets a row with **Calls tools** and **Reads pictures**
+switches. They start from what the provider's models can do (an OpenAI-compatible server's:
+neither), and set the model's tools and pictures features (`W.modelAbilities` in
+`app/models.js`). You never choose the type: for an ID you type, the name tells (`embed`,
+`minilm`, `bge`, `e5`, `gte`, ...), so `text-embedding-3-large` or `bge-m3` are embedding models,
+and the rest chat models (`W.inferModelType` in `app/models.js`). The same goes for Ollama tags
+under **Other Ollama model**.
 
 **The default model** is a model of any provider, Ollama's or another: it is what Chat selects,
 and what Quick Apps, the Essay Assistant and the AI Agent Sample use. In the setup it is
@@ -151,10 +158,22 @@ expects (`app/models.js`):
 
 ## How the setup works
 
-- **Keys stay in `.env`.** `core/config.json` names them as `${OPENAI_API_KEY}`, and the
-  importer, `core-config-apply`, fills them in when it registers the models in Core. The page
-  keeps your choices in the browser, but never the keys or the Vertex AI key file. If your
-  shell exports a variable with the same name, Docker Compose uses the shell's value instead.
+- **The page never asks for a key.** A provider's secret field is a read-only slot that names
+  its `.env` variable, and `W.keysToAdd` (`app/generator.js`) lists what to add: the page shows
+  it in a yellow notice, and the setup's README as its first steps. No generated file, saved
+  state or `dial-wizard.json` ever holds a key: `W.normalizeState` drops any.
+- **Keys live in `.env`, under the setup's own names**, such as `ANTHROPIC_UPSTREAM_KEY` and
+  `BEDROCK_ACCESS_KEY_ID`, never `ANTHROPIC_API_KEY` or `AWS_ACCESS_KEY_ID`. Docker Compose
+  prefers the shell's variables over `.env`, and tools such as Claude Code read those names: the
+  setup's own README exports `ANTHROPIC_API_KEY` with DIAL's key.
+- **Compose requires each key.** A required key reads `${NAME:?add your … to .env}`
+  (`Context.required` in `app/services.js`): while it is empty, every `docker compose` command
+  stops and names it.
+- **The importer fills and updates keys.** `core/config.json` names them as
+  `${OPENAI_UPSTREAM_KEY}`, and `core-config-apply` fills them when it registers the models in
+  Core. It logs each key masked, stops when one is empty, and keeps a SHA-256 fingerprint of each
+  in `core-data/core-config-apply.json`. When a key changes in `.env`, `docker compose up --wait`
+  applies again the entities that use it, and only those.
 - **Without Keycloak**, DIAL takes API keys only. Core needs at least one identity provider,
   so the setup gives it one that matches no token.
 - **Users**: Keycloak creates them from `keycloak/realm-config.json`, on its first start only.
@@ -237,6 +256,10 @@ so nothing reaches the docs pages.
   `python3 tools/bundle_templates.py`. `templates/core/config-apply/apply-config.sh` also fills
   `${NAME}` placeholders from the environment.
 - **Image versions** are in `W.VERSIONS` in `app/catalog.js`.
+- **A provider** is an entry of `W.PROVIDERS` in `app/catalog.js`. Give each key a field with
+  `secret: true`, and an `env` name of the setup's own, such as `<PROVIDER>_UPSTREAM_KEY`, never
+  a name that SDKs or tools read. The page shows it as a slot, `.env` and the README ask for it,
+  and Compose requires it unless it is `optional`.
 - **A new component**: add it to `W.COMPONENTS` in `app/catalog.js`, with what it `requires`.
   Add its services in `app/services.js`, and any settings it adds to other services, behind
   `c.has('<id>')`. Then run the tests.
@@ -252,14 +275,20 @@ The first command checks all 8,192 combinations of components. It checks that ev
 dependency exists, that there are no cycles, and that every one-shot service has a service
 waiting for it. It also checks mounts, `.env` variables, ports, the ZIP, the system detection,
 the README's commands on each system, the type detected for each model ID, and that every chat
-model, from Ollama or any provider, works as the default model in every service that uses it. When Docker is
-available, it reads generated setups back through `docker compose config`.
+model, from Ollama or any provider, works as the default model in every service that uses it.
+It checks that no key reaches a generated file, the saved state or `dial-wizard.json`. When
+Docker is available, it reads generated setups back through `docker compose config`, with the
+keys a user would add to `.env`, and checks that Compose stops while a key is empty, and that a
+key the shell exports for another tool, such as `ANTHROPIC_API_KEY`, never replaces it.
 
 `tests/integration.mjs` starts setups under their own project names, on ports 10000 above the
 usual ones, so a DIAL setup that is already running is not touched. It covers every component
 with Ollama models, the Anthropic Messages API (native and translated), the Responses API, and
-model icons. The Anthropic API is replaced by a local stand-in. Three scenarios are not in the
-default run:
+model icons. The Anthropic API is replaced by a local stand-in that answers with the key it
+got: the test adds the key to `.env`, checks that it reaches the provider and that the importer
+logs it masked, then changes it in `.env` and checks that `up --wait` applies again only the
+model that uses it. Each scenario adds the keys it needs to `.env` (`KEYS` in the test), as a
+user would. Three scenarios are not in the default run:
 
 - `node tests/integration.mjs default-model` starts a setup without Ollama, whose OpenAI is
   `tests/mock_openai.py`: each answer names the model that gave it. It checks that Chat and every

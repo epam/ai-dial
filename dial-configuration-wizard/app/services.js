@@ -12,11 +12,13 @@
   // Generation context: .env variables and ports
   // ---------------------------------------------------------------------------------------------
 
+  // The provider keys come first: they are the one thing to fill in before the first start.
   const ENV_SECTIONS = [
+    ['credentials', 'Provider keys and credentials', () => 'Add your keys here before the first start: the wizard page never asks for them. While a\n' +
+      'required one is empty, docker compose up refuses to start and names it. Later, after you\n' +
+      'change a key here, docker compose up --wait stores it again in the models that use it.\n' +
+      'Only the importer and Model Provider read these. Never share this file.'],
     ['models', 'Models', 'Core deployment IDs from core/config.json.'],
-    ['credentials', 'Provider credentials', (state) => 'Only the importer and Model Provider read these. Never share this file.\n' +
-      'If your shell or system sets a variable with the same name, Docker Compose uses that value\n' +
-      'instead. Check with: ' + (state.os === 'windows' ? 'echo $env:OPENAI_API_KEY' : 'echo $OPENAI_API_KEY')],
     ['ports', 'Ports on localhost', 'Change one if another program already uses it.'],
     ['ollama', 'Ollama', null],
     ['secrets', 'Local development passwords and secrets', (state) => 'Generate your own values with: ' + (state.os === 'windows'
@@ -47,6 +49,52 @@
     const inner = this.v(followed, value, section);
     this.v(name, value, section, comment, { commented: true });
     return '${' + name + ':-' + inner + '}';
+  };
+
+  // A variable that must have a value. The Compose reference reads ${NAME:?message}: while NAME
+  // is empty, every docker compose command stops with "required variable NAME is missing a
+  // value: message".
+  Context.prototype.required = function (name, message, section, comment) {
+    if (!this.vars.has(name)) this.vars.set(name, { value: '', section: section, comment: comment || null, commented: false });
+    return '${' + name + ':?' + message + '}';
+  };
+
+  // A provider's .env variable, one of its `env` fields (app/catalog.js), for its chosen kind.
+  // Required unless the field is optional or has a default.
+  Context.prototype.providerVar = function (listed, name) {
+    const settings = this.state.providers[listed.id];
+    const provider = W.withKind(listed, settings);
+    const field = provider.fields.find((item) => item.env === name);
+    const info = W.providerField(provider, field, settings);
+    if (info.required) return this.required(name, info.message, 'credentials', info.comment);
+    return this.v(name, info.fallback, 'credentials', info.comment);
+  };
+
+  // The providers that are on and register at least one model. Only their keys and credentials
+  // go into the setup.
+  W.usedProviders = (state, models) => W.PROVIDERS.filter((provider) => state.providers[provider.id].enabled &&
+    models.some((model) => model.provider === provider.id));
+
+  // A field's label inside a sentence: "Region" becomes "region", "API key" stays.
+  W.labelInText = (label) => (/^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label);
+
+  // What the setup says about one `env` field of a provider (as W.withKind gives it): whether
+  // Docker Compose requires it, its value when it is empty, the comment above it in .env, and
+  // what Compose says while it is missing. The page shows the same.
+  W.providerField = function (provider, field, settings) {
+    const label = W.labelInText(field.label);
+    const required = !field.optional && !field.value;
+    const fallback = (settings && settings.values[field.env]) || field.value || (field.secret && provider.keyDefault) || '';
+    // "Create a key at console.anthropic.com." from the provider's help, when it says where.
+    const where = /^Create /.test(provider.help || '') ? ' ' + provider.help.split('. ')[0].replace(/\.$/, '') + '.' : '';
+    let note = '';
+    if (field.optional) note = fallback ? ' Leave ' + fallback + ' if the server needs no key.' : ' Optional.';
+    return {
+      required: required,
+      fallback: required ? '' : fallback,
+      comment: provider.title + ' ' + label + '.' + where + note,
+      message: 'add your ' + provider.title + ' ' + label + ' to .env',
+    };
   };
 
   Context.prototype.version = function (name) {
@@ -242,19 +290,16 @@
       CONFIG_FILES: applyFiles.join(' '),
       STATE_FILE: 'core-data/core-config-apply.json',
     };
-    const keyed = W.PROVIDERS.filter((provider) => provider.key && c.state.providers[provider.id].enabled &&
-      c.models.some((model) => model.provider === provider.id));
+    const keyed = W.usedProviders(c.state, c.models).filter((provider) => provider.key);
     if (keyed.length) {
       applyEnv['# secrets'] = 'Fill the ${NAME} placeholders in core/config.json from .env.';
       keyed.forEach((listed) => {
-        // A kind can change the default, such as Azure AI Foundry, whose key is required.
-        const provider = W.withKind(listed, c.state.providers[listed.id]);
-        const name = provider.key.slice(2, -1);
-        applyEnv[name] = c.v(name, provider.keyDefault || '', 'credentials');
+        const name = listed.key.slice(2, -1);
+        applyEnv[name] = c.providerVar(listed, name);
       });
     }
     if (importer) s['core-config-apply'] = {
-      '#': 'Registers every model, application, interceptor, API key and role from core/config.json\nin Core, then exits. Each file is applied once and listed in core-data/core-config-apply.json;\nlater starts skip it, so changes made in DIAL Admin are kept.',
+      '#': 'Registers every model, application, interceptor, API key and role from core/config.json\nin Core, then exits. Each file is applied once and listed in core-data/core-config-apply.json;\nlater starts skip it, so changes made in DIAL Admin are kept. A key changed in .env is stored\nagain in the models that use it.',
       build: './core/config-apply',
       '# build': 'Always use the importer from this folder.',
       pull_policy: 'build',
@@ -277,18 +322,22 @@
     if (c.has('model-provider')) {
       const env = { DIAL_URL: 'http://core:8080', LOG_LEVEL: 'INFO' };
       const volumes = [];
-      if (c.state.providers.bedrock.enabled) {
+      const used = W.usedProviders(c.state, c.models);
+      const bedrock = used.find((provider) => provider.id === 'bedrock');
+      const vertex = used.find((provider) => provider.id === 'vertex');
+      if (bedrock) {
+        // The setup's own names in .env; the names the AWS SDK reads in the container.
         Object.assign(env, {
-          AWS_DEFAULT_REGION: c.v('AWS_DEFAULT_REGION', c.state.providers.bedrock.values.AWS_DEFAULT_REGION || 'us-east-1', 'credentials'),
-          AWS_ACCESS_KEY_ID: c.v('AWS_ACCESS_KEY_ID', '', 'credentials'),
-          AWS_SECRET_ACCESS_KEY: c.v('AWS_SECRET_ACCESS_KEY', '', 'credentials'),
-          AWS_SESSION_TOKEN: c.v('AWS_SESSION_TOKEN', '', 'credentials'),
+          AWS_DEFAULT_REGION: c.providerVar(bedrock, 'BEDROCK_REGION'),
+          AWS_ACCESS_KEY_ID: c.providerVar(bedrock, 'BEDROCK_ACCESS_KEY_ID'),
+          AWS_SECRET_ACCESS_KEY: c.providerVar(bedrock, 'BEDROCK_SECRET_ACCESS_KEY'),
+          AWS_SESSION_TOKEN: c.providerVar(bedrock, 'BEDROCK_SESSION_TOKEN'),
         });
       }
-      if (c.state.providers.vertex.enabled) {
+      if (vertex) {
         Object.assign(env, {
-          GCP_PROJECT_ID: c.v('GCP_PROJECT_ID', '', 'credentials'),
-          GCP_DEFAULT_REGION: c.v('VERTEXAI_REGION', c.state.providers.vertex.values.VERTEXAI_REGION || 'us-central1', 'credentials'),
+          GCP_PROJECT_ID: c.providerVar(vertex, 'VERTEXAI_PROJECT_ID'),
+          GCP_DEFAULT_REGION: c.providerVar(vertex, 'VERTEXAI_REGION'),
           GOOGLE_APPLICATION_CREDENTIALS: '/opt/credentials/google.json',
         });
         volumes.push('./credentials:/opt/credentials:ro');

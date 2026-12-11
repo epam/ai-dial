@@ -7,6 +7,11 @@
 # sections (models, applications, ...), stored as <section>/platform/<name>, or a
 # {"manifests": [...]} bundle, which is sent as it is.
 #
+# Secrets: a string can name an environment variable as ${NAME}, such as a provider's API key
+# kept in .env. Every such variable must have a value. STATE_FILE keeps a fingerprint (SHA-256)
+# of each value, never the value. When a value changes, the entities that name it are applied
+# again, with the new value, and nothing else.
+#
 # Env:
 #   API_KEY       (required) key with the admin role (must match access.admin.rules). It must
 #                 come from a file that Core reads itself: Core's storage is empty before the
@@ -38,10 +43,12 @@ def kinds: {
 };
 def settings: ["globalInterceptors", "retriableErrorCodes", "rateLimitSchedule", "spendingLimits"];
 # Replaces ${NAME} in every string with the environment variable NAME, so secrets such as
-# provider API keys can stay in .env. A placeholder whose variable is not set stays as it is.
+# provider API keys can stay in .env. check_secrets has made sure that each one is set.
 def expand_env: walk(if type == "string"
     then gsub("\\$\\{(?<name>[A-Za-z_][A-Za-z0-9_]*)\\}"; env[.name] // "${\(.name)}")
     else . end);
+# The names of the ${NAME} variables in a document.
+def placeholders: [.. | strings | scan("\\$\\{([A-Za-z_][A-Za-z0-9_]*)\\}") | .[0]] | unique;
 '
 
 log() { echo "[core-config-apply] $*"; }
@@ -57,27 +64,77 @@ wait_for_core() {
     done
 }
 
+# placeholders FILE -> the names of the ${NAME} variables in FILE, one per line
+placeholders() {
+    jq -r "$JQ_LIB"'placeholders[]' "$1"
+}
+
+# check_secrets FILE -> fails when a ${NAME} in FILE has no value; logs the others, masked
+check_secrets() {
+    for name in $(placeholders "$1"); do
+        value="$(printenv "$name" || true)"
+        [ -n "$value" ] || die "$1 names \${$name}, but $name is empty. Add it to .env, then run: docker compose up --wait"
+        # Enough to tell one key from another, such as a key pasted under the wrong name.
+        if [ "${#value}" -ge 16 ]; then
+            log "$name: set ($(printf '%s' "$value" | cut -c1-4)..., ${#value} characters)"
+        else
+            log "$name: set (${#value} characters)"
+        fi
+    done
+}
+
+# fingerprints FILE -> {"NAME": "<SHA-256 of its value>", ...} for every ${NAME} in FILE
+fingerprints() {
+    json='{}'
+    for name in $(placeholders "$1"); do
+        sha="$(printenv "$name" | sha256sum | cut -d' ' -f1)"
+        json="$(printf '%s' "$json" | jq -c --arg name "$name" --arg sha "$sha" '.[$name] = $sha')"
+    done
+    printf '%s' "$json"
+}
+
 # applied_at FILE -> prints when FILE was applied, empty if never
 applied_at() {
     [ -f "$STATE_FILE" ] || return 0
     jq -r --arg file "$1" '.[$file].appliedAt // empty' "$STATE_FILE"
 }
 
-# record_applied FILE SHA256 -> adds FILE and the entities from the apply response in $BODY
+# changed_secrets FILE -> the names of the ${NAME} variables in FILE whose value differs from the
+# one FILE was applied with, one per line. A file applied by an earlier importer, without
+# fingerprints, has none that changed.
+changed_secrets() {
+    jq -r --arg file "$1" --argjson now "$(fingerprints "$1")" '
+        .[$file].secrets as $then
+        | if $then == null then empty
+          else $now | to_entries[] | select($then[.key] != .value) | .key end' "$STATE_FILE"
+}
+
+# record_applied FILE SHA256 -> adds FILE, the entities from the apply response in $BODY, and the
+# fingerprints of its secrets
 record_applied() {
     [ -f "$STATE_FILE" ] || echo '{}' > "$STATE_FILE"
     jq --arg file "$1" --arg sha "$2" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --slurpfile response "$BODY" \
-        '.[$file] = {appliedAt: $at, sha256: $sha, entities: [$response[0].results[].entityId]}' \
+        --argjson secrets "$(fingerprints "$1")" \
+        '.[$file] = {appliedAt: $at, sha256: $sha, entities: [$response[0].results[].entityId], secrets: $secrets}' \
         "$STATE_FILE" > "$STATE_FILE.tmp"
     mv "$STATE_FILE.tmp" "$STATE_FILE"
 }
 
-# apply FILE -> POSTs FILE's entities to Core as manifests
+# record_secrets FILE -> keeps the fingerprints of FILE's secrets as they are now
+record_secrets() {
+    jq --arg file "$1" --argjson secrets "$(fingerprints "$1")" '.[$file].secrets = $secrets' \
+        "$STATE_FILE" > "$STATE_FILE.tmp"
+    mv "$STATE_FILE.tmp" "$STATE_FILE"
+}
+
+# apply FILE [NAME ...] -> POSTs FILE's entities to Core as manifests. With names, only the
+# entities that name one of those ${NAME} variables.
 apply() {
-    jq "$JQ_LIB"'
-        expand_env
-        | . as $file
-        | if has("manifests") then . else {manifests: (
+    file="$1"
+    shift
+    only="$(printf '%s\n' "$@" | jq -R 'select(length > 0)' | jq -sc .)"
+    jq --argjson only "$only" "$JQ_LIB"'
+        (if has("manifests") then .manifests else (. as $file | (
             [ keys_unsorted[] | select(kinds[.]) as $type
               | $file[$type] | keys_unsorted[] as $name
               | {kind: kinds[$type], name: "\($type)/platform/\($name)", spec: $file[$type][$name]}
@@ -87,33 +144,35 @@ apply() {
                 [{kind: "Settings", name: "settings/platform/global",
                   spec: ($file | with_entries(select(.key | IN(settings[]))))}]
               else [] end
-        )} end' "$1" > "$MANIFESTS"
+        )) end)
+        | if ($only | length) > 0 then map(select(placeholders as $names | any($only[]; IN($names[])))) else . end
+        | {manifests: expand_env}' "$file" > "$MANIFESTS"
 
-    log "$1: applying $(jq '.manifests | length' "$MANIFESTS") entities"
+    log "$file: applying $(jq '.manifests | length' "$MANIFESTS") entities"
     code="$(curl -sS -o "$BODY" -w '%{http_code}' -X POST -H "API-KEY: $API_KEY" \
         -H 'Content-Type: application/json' --data-binary "@$MANIFESTS" "$CORE_URL/v1/admin/apply" || true)"
     case "$code" in
         200)
-            log "$1: $(jq -c '{applied, failed}' "$BODY")"
+            log "$file: $(jq -c '{applied, failed}' "$BODY")"
             jq -r '.results[] | select(.status == "APPLIED_INVALID")
                 | "  WARNING \(.entityId): stored, but refers to entities that Core does not have"' "$BODY"
             if [ "$(jq '.failed // 0' "$BODY")" -gt 0 ]; then
                 jq -r '.results[] | select(.status == "FAILED") | "  FAILED \(.entityId): \(.error)"' "$BODY" >&2
-                die "$1: some entities failed, see above; fix the file and start this service again"
+                die "$file: some entities failed, see above; fix the file and start this service again"
             fi
             ;;
         422)
             failures="$(jq -r '.results[] | select(.status == "FAILED") | "  \(.entityId): \(.error)"' \
                 "$BODY" 2>/dev/null || true)"
             if [ -n "$failures" ]; then echo "$failures" >&2; else cat "$BODY" >&2; echo >&2; fi
-            die "$1: precheck failed, nothing was written"
+            die "$file: precheck failed, nothing was written"
             ;;
         000) die "cannot reach Core at $CORE_URL" ;;
         401) die "401, API key is unknown to Core" ;;
         403) die "403, API key has no admin access (check access.admin.rules and the key's role)" ;;
         *)
             cat "$BODY" >&2; echo >&2
-            die "$1: unexpected HTTP status $code"
+            die "$file: unexpected HTTP status $code"
             ;;
     esac
 }
@@ -130,13 +189,25 @@ for file in $CONFIG_FILES; do
         unsupported="$(jq -r "$JQ_LIB"'keys_unsorted - (kinds | keys) - settings | join(", ")' "$file")"
         [ -z "$unsupported" ] || die "$file: the apply API does not take $unsupported; put it in a file that Core reads"
     fi
+    check_secrets "$file"
     sha="$(sha256sum "$file" | cut -d' ' -f1)"
 
     at="$(applied_at "$file")"
     if [ -n "$at" ]; then
-        log "$file: applied at $at, skipping"
         if [ "$(jq -r --arg file "$file" '.[$file].sha256' "$STATE_FILE")" != "$sha" ]; then
-            log "$file: changed since then; Core keeps what was applied. To apply all files again, delete $STATE_FILE"
+            log "$file: changed since it was applied at $at; Core keeps what was applied. To apply all files again, delete $STATE_FILE"
+        fi
+        changed="$(changed_secrets "$file" | tr '\n' ' ')"
+        if [ -n "$changed" ]; then
+            log "$file: applied at $at; ${changed}changed, so the entities that use it are applied again"
+            $core_ready || { wait_for_core; core_ready=true; }
+            # shellcheck disable=SC2086 # one argument per name
+            apply "$file" $changed
+            record_secrets "$file"
+        else
+            log "$file: applied at $at, skipping"
+            # A file applied by an earlier importer: from now on, a changed secret is noticed.
+            [ "$(jq -r --arg file "$file" '.[$file] | has("secrets")' "$STATE_FILE")" = "true" ] || record_secrets "$file"
         fi
         continue
     fi
