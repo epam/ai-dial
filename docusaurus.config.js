@@ -190,7 +190,21 @@ const config = {
           src: 'img/logo-lt.svg',
           srcDark: 'img/logo-dk.svg',
         },
-        items: [],
+        items: [
+          // The DIAL Configuration Wizard (src/pages/configuration-wizard.js), as a wand icon next
+          // to the theme toggle and search. The label is read by screen readers and shown in the
+          // menu drawer on narrow screens. Styled in src/css/custom.css.
+          {
+            to: '/configuration-wizard',
+            html:
+              '<svg class="navbar-wizard-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+              '<path d="M6 21 21 6l-3-3L3 18z"/><path d="m15 6 3 3"/><path d="M8 3v4M6 5h4"/><path d="M19 13v4M17 15h4"/>' +
+              '</svg><span class="navbar-wizard-label">Configuration Wizard</span>',
+            title: 'Configuration Wizard',
+            position: 'right',
+            className: 'navbar-wizard-link',
+          },
+        ],
       },
       footer: {
         links: [
