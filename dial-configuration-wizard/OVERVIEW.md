@@ -87,7 +87,7 @@ on macOS.
 
 ### Components
 
-Core is always included. The page starts with Core, Model Provider, Ollama and Chat. Choosing a
+Core is always included. The page starts with Core only: you choose every other component. Choosing a
 component adds the components it needs, marked
 **Added for …**; a component that another one needs cannot be turned off until that one is.
 

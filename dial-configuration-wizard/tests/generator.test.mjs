@@ -1026,3 +1026,11 @@ test('Core looks service names up again, so changing .env needs no Core restart'
     }
   }
 });
+
+test('the page starts with Core only: the user chooses every other component', () => {
+  const state = W.defaultState('mac');
+  assert.deepEqual(plain(state.components), ['core']);
+  assert.deepEqual([...W.resolve(state.components).running], ['core']);
+  // A saved state without components starts the same way.
+  assert.deepEqual(plain(W.normalizeState({}).components), ['core']);
+});

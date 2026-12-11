@@ -57,7 +57,8 @@
       // Keycloak users added in the wizard, next to the default ones: { name, password, roles }.
       // `roles` are ids of W.USER_ROLES.
       users: [],
-      components: ['core', 'model-provider', 'ollama', 'chat'],
+      // Only Core, which is always included: the user chooses every other component.
+      components: ['core'],
       ollama: { mode: 'docker', models: ['qwen2.5:0.5b', 'all-minilm'], extra: [] },
       providers: providers,
       defaults: { chat: '', judge: '', embedding: '', vision: '' },

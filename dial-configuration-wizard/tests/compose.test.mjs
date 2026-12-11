@@ -160,6 +160,7 @@ test('providers, passwords with special characters and custom ports read back un
 
 test('Compose refuses to start while a key is empty, and names it', { skip: !docker && 'Docker is not available' }, () => {
   const state = W.defaultState();
+  state.components = ['model-provider'];
   state.providers.anthropic.enabled = true;
   const result = W.generate(state);
   assert.throws(() => composeConfig(result), (error) =>
@@ -169,6 +170,7 @@ test('Compose refuses to start while a key is empty, and names it', { skip: !doc
 test('a key that the shell exports for another tool never replaces the one in .env', { skip: !docker && 'Docker is not available' }, () => {
   // Claude Code reads ANTHROPIC_API_KEY, and the setup's README sets it to DIAL's key.
   const state = W.defaultState();
+  state.components = ['model-provider'];
   state.providers.anthropic.enabled = true;
   const config = composeConfig(addKeys(W.generate(state)), { ANTHROPIC_API_KEY: 'dial_api_key', OPENAI_API_KEY: 'sk-other' });
   assert.equal(config.services['core-config-apply'].environment.ANTHROPIC_UPSTREAM_KEY, 'test-anthropic_upstream_key');
