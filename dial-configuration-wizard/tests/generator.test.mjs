@@ -179,7 +179,7 @@ test('a provider that is on but registers no model needs no key', () => {
   assert.doesNotMatch(result.files.find((file) => file.path === '.env').content, /ANTHROPIC_UPSTREAM_KEY/);
 });
 
-test('no secret ever reaches the setup, the saved state or dial-wizard.json', () => {
+test('no secret ever reaches the setup or the saved state', () => {
   const state = stateWith(['model-provider']);
   state.providers.openai.enabled = true;
   // A key and a key file in a state from elsewhere, such as an old saved one.
@@ -194,8 +194,8 @@ test('no secret ever reaches the setup, the saved state or dial-wizard.json', ()
   const result = W.generate(state);
   for (const file of result.files) assert.doesNotMatch(file.content, /sk-secret|private_key/, file.path);
   assert.ok(!result.files.some((file) => file.path.startsWith('credentials/')));
-  const wizardFile = result.files.find((file) => file.path === 'dial-wizard.json').content;
-  assert.deepEqual(W.normalizeState(JSON.parse(wizardFile)).providers.vertex.values.VERTEXAI_PROJECT_ID, 'my-project');
+  // The choices stay in the browser: the setup has no copy of them.
+  assert.ok(!result.files.some((file) => file.path === 'dial-wizard.json'));
   // The key file is what the user saves after the download.
   assert.deepEqual(plain(result.keys.map((item) => item.file || item.env)), ['OPENAI_UPSTREAM_KEY', 'credentials/google.json']);
 });
@@ -555,8 +555,8 @@ test('a model added by ID can say that it calls tools and reads pictures', () =>
   assert.deepEqual(plain(byId.smart.entry.inputAttachmentTypes), ['image/png', 'image/jpeg']);
   // A provider's own default holds until the user says otherwise: Claude calls tools.
   assert.deepEqual([byId['claude-next'].tools, byId['claude-next'].vision], [true, false]);
-  // The choice is kept in the saved state and in dial-wizard.json.
-  const saved = W.normalizeState(JSON.parse(result.files.find((file) => file.path === 'dial-wizard.json').content));
+  // The choice is kept in the saved state.
+  const saved = W.publicState(state);
   assert.deepEqual(JSON.parse(JSON.stringify(saved.providers['openai-compatible'].models[1])), { id: 'smart', type: 'chat', tools: true, vision: true });
 });
 
@@ -817,7 +817,7 @@ test('a model added by ID gets its type from the ID, in every provider', () => {
   state.providers.openai.enabled = true;
   state.providers['openai-compatible'].enabled = true;
   state.providers['openai-compatible'].values.url = 'http://host.docker.internal:1234/v1';
-  // Saved without a type, as a hand-written dial-wizard.json can be: the ID tells.
+  // Saved without a type, as a hand-written state file can be: the ID tells.
   state.providers.openai.models = [{ id: 'gpt-5.5' }, { id: 'text-embedding-3-large' }];
   state.providers['openai-compatible'].models = [{ id: 'qwen3-8b' }, { id: 'bge-m3' }, { id: 'nomic-embed-text', type: 'chat' }];
   const result = W.generate(state);

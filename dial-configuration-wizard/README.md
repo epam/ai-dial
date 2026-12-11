@@ -160,8 +160,8 @@ expects (`app/models.js`):
 
 - **The page never asks for a key.** A provider's secret field is a read-only slot that names
   its `.env` variable, and `W.keysToAdd` (`app/generator.js`) lists what to add: the page shows
-  it in a yellow notice, and the setup's README as its first steps. No generated file, saved
-  state or `dial-wizard.json` ever holds a key: `W.normalizeState` drops any.
+  it in a yellow notice, and the setup's README as its first steps. No generated file or saved
+  state ever holds a key: `W.normalizeState` drops any.
 - **Keys live in `.env`, under the setup's own names**, such as `ANTHROPIC_UPSTREAM_KEY` and
   `BEDROCK_ACCESS_KEY_ID`, never `ANTHROPIC_API_KEY` or `AWS_ACCESS_KEY_ID`. Docker Compose
   prefers the shell's variables over `.env`, and tools such as Claude Code read those names: the
@@ -180,7 +180,7 @@ expects (`app/models.js`):
   The default `dial`, `user` and `dial-admin` share `DIAL_USER_PASSWORD`. A user added under
   **Users and ports** gets `DIAL_USER_<NAME>_PASSWORD` in `.env`, and each of its roles in every
   Keycloak client that defines that role. Unlike keys, the users' passwords are kept in the
-  browser and in `dial-wizard.json`.
+  browser.
 - **Without Model Provider and Scheduler**, there is nothing to register, so Core reads
   `core/config.json` (API keys and roles) itself and the importer is left out.
 - **Apple Silicon**: images without an ARM build (Chat, Admin, Quick Apps, Scheduler, MCP
@@ -199,8 +199,6 @@ expects (`app/models.js`):
 - **Memory**: each service's memory in use, measured on Docker, plus the largest Ollama model
   when Ollama runs in Docker, plus a quarter for peaks. Core and Model Provider count about
   1 GB each, their use under load (`W.MEMORY_MB` in `app/catalog.js`).
-- **`dial-wizard.json`** in the download holds your choices without keys. **Open a setup**
-  loads it back into the wizard, so you can change the setup later.
 
 ## Files
 
@@ -219,7 +217,7 @@ dial-configuration-wizard/
 ├── templates/               Files copied into setups: Core, Keycloak, Analytics, samples, ...
 ├── tools/
 │   ├── bundle_templates.py  Packs templates/ into app/templates.js
-│   └── write_setup.mjs      Writes a setup from a dial-wizard.json, without a browser;
+│   └── write_setup.mjs      Writes a setup from a state file, without a browser;
 │                            --os=mac|windows|linux picks the system
 └── tests/
 ```
@@ -276,7 +274,7 @@ dependency exists, that there are no cycles, and that every one-shot service has
 waiting for it. It also checks mounts, `.env` variables, ports, the ZIP, the system detection,
 the README's commands on each system, the type detected for each model ID, and that every chat
 model, from Ollama or any provider, works as the default model in every service that uses it.
-It checks that no key reaches a generated file, the saved state or `dial-wizard.json`. When
+It checks that no key reaches a generated file or the saved state. When
 Docker is available, it reads generated setups back through `docker compose config`, with the
 keys a user would add to `.env`, and checks that Compose stops while a key is empty, and that a
 key the shell exports for another tool, such as `ANTHROPIC_API_KEY`, never replaces it.

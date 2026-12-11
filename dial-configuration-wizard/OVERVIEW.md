@@ -185,7 +185,6 @@ admin console.
 | `keycloak/`, `analytics/`, `evaluation/`, `mcp-gateway/` | Each component's own files, when it runs |
 | `samples/` | Source of the chosen sample applications |
 | `credentials/google.json` | The Vertex AI key file, which you save there after the download |
-| `dial-wizard.json` | The choices, without keys. **Open a setup** loads it back into the wizard |
 | `.gitignore` | Keeps `.env`, credentials and Core's data out of Git |
 
 ## How a setup runs
@@ -270,9 +269,8 @@ also serve the OpenAI Responses API.
 
 - **The page never asks for a key or a key file.** A secret field of a provider is a read-only
   slot that names its `.env` variable; the Vertex AI key file is a slot that names
-  `credentials/google.json`. The browser keeps the choices for the next visit, and
-  `dial-wizard.json` holds them for **Open a setup**: neither ever holds a key, and a key in a
-  saved or opened state is dropped (`W.normalizeState`).
+  `credentials/google.json`. The browser keeps the choices for the next visit: it never holds a
+  key, and a key in a saved state is dropped (`W.normalizeState`).
 - **The setup asks for each key it needs.** `.env` starts with the keys, empty, each with a
   comment that says where to get it, and the README's first steps list them. A required key reads
   `${NAME:?add your … to .env}` in `docker-compose.yml`, so while it is empty, every
@@ -284,7 +282,7 @@ also serve the OpenAI Responses API.
   the same name, that value would become the Anthropic upstream's key.
 - **Core never shows a stored key**, not even in DIAL Admin (`Upstream.key` is write-only in
   Core), so the README checks keys by calling each model, and lists what each answer means.
-- Passwords are not keys: the browser and `dial-wizard.json` keep the users' passwords.
+- Passwords are not keys: the browser keeps the users' passwords.
 - In the setup, keys are only in `.env` and `credentials/`, which `.gitignore` leaves out of Git.
   The README says to run `chmod 600 .env` on macOS and Linux.
 - The setup's passwords and secrets are local development defaults, listed in `.env` with a
@@ -324,7 +322,7 @@ sizes change with every release.
   Docker and on the computer. It checks dependencies, one-shot waiters, mounts, `.env`
   variables, model entries and their types, the default model in every service that uses it, the
   README of each computer, browser detection, and the ZIP. It checks that no key ever reaches a
-  generated file, the saved state or `dial-wizard.json`. It reads generated setups back through
+  generated file or the saved state. It reads generated setups back through
   `docker compose config`, with the keys a user would add, and checks that Compose refuses to
   start while a key is empty, and that a key exported in the shell for another tool, such as
   `ANTHROPIC_API_KEY`, never replaces the one in `.env`.

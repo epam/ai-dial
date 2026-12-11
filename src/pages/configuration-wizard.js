@@ -50,15 +50,11 @@ export default function ConfigurationWizard() {
             <p>Choose components and models. Download a setup that runs with one command.</p>
           </div>
           <div className="wizard-header-actions">
-            <label
-              className="button button--secondary button--outline"
-              title="Open dial-wizard.json from a setup you downloaded earlier"
-            >
-              <input type="file" id="load-file" accept=".json,application/json" hidden />
-              Open a setup
-            </label>
+            {/* Both labels take the same place, so arming the button does not change its width
+                (app/styles.css). */}
             <button type="button" className="button button--secondary button--outline" data-action="reset">
-              Start over
+              <span className="reset-label">Start over</span>
+              <span className="reset-label-armed">Clear all?</span>
             </button>
           </div>
         </header>

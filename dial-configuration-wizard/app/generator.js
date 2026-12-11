@@ -138,7 +138,7 @@
     return state;
   };
 
-  // The state for the browser's storage and for dial-wizard.json: only what W.normalizeState
+  // The state for the browser's storage: only what W.normalizeState
   // keeps, which is never a secret. The page never asks for one anyway.
   W.publicState = function (state) {
     return W.normalizeState(JSON.parse(JSON.stringify(state)));
@@ -729,8 +729,8 @@
       }
     }
     L.push('- **Ports, passwords and versions**: edit `.env`, then run `docker compose up --wait`.');
-    L.push('- **Other components**: open this folder\'s `dial-wizard.json` with **Open a setup** in the wizard,');
-    L.push('  download the new setup, and copy this folder\'s `core-data/` into it to keep your chats.', '');
+    L.push('- **Other components**: change them in the wizard, which keeps your last choices in the browser');
+    L.push('  you used, download the new setup, and copy this folder\'s `core-data/` into it to keep your chats.', '');
     L.push('## Stop', '');
     L.push('```' + sys.shell, 'docker compose down', '```', '');
     L.push('Your chats and models are kept for the next start. To start from scratch, also delete the');
@@ -779,7 +779,6 @@
     if (c.has('evaluation')) L.push('| `evaluation/` | Evaluation database setup |');
     if (c.has('mcp-gateway')) L.push('| `mcp-gateway/` | Gateway key setup and routing |');
     if (c.has('essay-assistant') || c.has('agent-sample') || c.has('interceptor-sample')) L.push('| `samples/` | Source of the sample applications. After a change, run `docker compose up --wait --build` |');
-    L.push('| `dial-wizard.json` | Your choices in the wizard, without keys. Open it there with **Open a setup** to change this setup |');
     L.push('| `core-data/`, `logs/` | Core\'s storage and request logs, created on the first start |');
     L.push('');
     L.push('Learn more in the [DIAL documentation](https://docs.dialx.ai).');
@@ -932,8 +931,6 @@
     file('docker-compose.yml', W.yaml.stringify(compose));
     file('.env', buildEnv(c));
     file('.gitignore', '.env\ncredentials/\ncore-data/\nlogs/\n');
-    // The choices, without keys: "Open a setup" in the wizard reads it back.
-    file('dial-wizard.json', JSON.stringify(W.publicState(state), null, 2) + '\n');
 
     // Core
     file('core/config.json', JSON.stringify(buildConfig(c), null, 2) + '\n');

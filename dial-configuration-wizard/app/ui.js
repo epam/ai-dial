@@ -661,9 +661,9 @@
   // Start over takes two clicks, not window.confirm: some browsers answer a confirm with "Cancel"
   // without showing it, such as an editor's built-in preview, or one told to stop this site's
   // dialogs, and then nothing would be cleared. The first click arms the button for a few seconds;
-  // a click anywhere else disarms it.
-  const RESET_LABEL = 'Start over';
-  const RESET_ARMED_LABEL = 'Click again to clear all';
+  // a click anywhere else disarms it. The button holds both labels and data-armed shows one
+  // (app/styles.css), so it keeps its width: a wider label could wrap the header and move the
+  // button away from the pointer, and the second click would land beside it.
   let resetTimer = null;
 
   function resetButton() {
@@ -675,12 +675,10 @@
     const button = page && resetButton();
     if (!button || !('armed' in button.dataset)) return;
     delete button.dataset.armed;
-    button.textContent = RESET_LABEL;
   }
 
   function armReset(button) {
     button.dataset.armed = '';
-    button.textContent = RESET_ARMED_LABEL;
     toast('Click again to clear every choice, or anywhere else to keep them.');
     clearTimeout(resetTimer);
     resetTimer = setTimeout(disarmReset, 5000);
@@ -832,25 +830,6 @@
       update((s) => {
         s.defaults[data.default] = target.value;
       });
-    } else if (target.id === 'load-file' && target.files && target.files[0]) {
-      const file = target.files[0];
-      file.text().then((content) => {
-        let loaded;
-        try {
-          loaded = W.normalizeState(JSON.parse(content));
-        } catch (error) {
-          toast(file.name + ' is not a setup from this wizard.');
-          return;
-        }
-        // The computer stays this one, whichever computer the setup was made on.
-        loaded.os = state.os;
-        loaded.docker = state.docker;
-        update(() => {
-          state = loaded;
-        });
-        toast('Opened ' + file.name);
-      });
-      target.value = '';
     }
   }
 

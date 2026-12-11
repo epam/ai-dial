@@ -242,6 +242,21 @@
 .dial-wizard .button--secondary.button--outline:hover {
   background: var(--ifm-color-emphasis-100);
 }
+/* Start over holds both labels in one grid cell, so it is as wide as the longer one and keeps its
+   width when armed; data-armed shows one of them. A hidden label is not read out either. */
+.dial-wizard .button[data-action='reset'] {
+  display: inline-grid;
+}
+.dial-wizard .button[data-action='reset'] > span {
+  grid-area: 1 / 1;
+}
+.dial-wizard .button[data-action='reset'] > .reset-label-armed,
+.dial-wizard .button[data-action='reset'][data-armed] > .reset-label {
+  visibility: hidden;
+}
+.dial-wizard .button[data-action='reset'][data-armed] > .reset-label-armed {
+  visibility: visible;
+}
 /* Start over, armed: the next click clears every choice. */
 .dial-wizard .button[data-action='reset'][data-armed] {
   border-color: var(--ifm-color-danger);

@@ -1,5 +1,5 @@
-// Writes the setup that the wizard generates for a state file, such as the dial-wizard.json of a
-// downloaded setup, into a folder.
+// Writes the setup that the wizard generates for a state file, such as the JSON the page saves in
+// the browser's storage under dial-configuration-wizard/state, into a folder.
 //   node tools/write_setup.mjs <state.json> <output folder> [project name] [--os=mac|windows|linux]
 // The setup is for the system it runs on, unless --os names another one. Handy for trying a
 // configuration without the browser.
