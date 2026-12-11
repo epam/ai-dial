@@ -401,12 +401,8 @@
 .dial-wizard .card-head > :last-child:not(.card-heading) {
   flex: none;
 }
+/* The whole description, at least two lines high, so short ones keep the cards of a row even. */
 .dial-wizard .card-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
   min-height: calc(2 * 1.45em);
   font-size: 0.875rem;
   line-height: 1.45;
@@ -416,8 +412,8 @@
 /* Components ------------------------------------------------------------------------------------ */
 
 /* One row per component, in a list like the catalog's list view: the tile; the title with its
-   services, and the description under them; the badge and what it adds; the checkbox. Every row
-   is built the same way, so the rows have one height. */
+   services, and the description under them; the badge and what it adds; the checkbox. The
+   description shows in full, so a long one makes its row taller. */
 .dial-wizard .row-list {
   border: 1px solid var(--wz-line);
   border-radius: var(--wz-radius-card);
@@ -476,10 +472,8 @@
   flex: none;
 }
 .dial-wizard .row-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 0.875rem;
+  line-height: 1.45;
   color: var(--wz-muted);
 }
 .dial-wizard .row-status {

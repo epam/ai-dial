@@ -108,8 +108,9 @@
   }
 
   // Cards look like the ones in the DIAL Chat catalog: a tile with two letters, a small type label
-  // above the title, a description cut to two lines, and the controls on the right. Components
-  // are rows of a list instead, like the catalog's list view, with the same tiles and chips.
+  // above the title (Ollama's only), the whole description, and the controls on the right.
+  // Components are rows of a list instead, like the catalog's list view, with the same tiles and
+  // chips.
 
   // The letters on a card's tile: the first letters of the first two words, or the first two
   // letters of a single word. A name in brackets is used instead, so "Local models (Ollama)" has
@@ -120,18 +121,19 @@
     return (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)).toUpperCase();
   }
 
-  // `tone` colors the tile and the type label: a component group, 'ollama' or 'provider'.
-  // `control` is the checkbox, switch, tabs or button on the right of the title.
+  // `tone` colors the tile and the type label: a component group, 'ollama' or 'provider'. An empty
+  // `label` leaves the type label out. `control` is the checkbox, switch, tabs or button on the
+  // right of the title.
   function cardHead(tone, label, title, control, tag) {
     const element = tag || 'div';
     return '<' + element + ' class="card-head tone--' + tone + '"><span class="tile" aria-hidden="true">' + esc(initials(title)) + '</span>' +
-      '<span class="card-heading"><span class="card-type">' + esc(label) + '</span><span class="card-title">' + esc(title) + '</span></span>' +
+      '<span class="card-heading">' + (label ? '<span class="card-type">' + esc(label) + '</span>' : '') + '<span class="card-title">' + esc(title) + '</span></span>' +
       (control || '') + '</' + element + '>';
   }
 
-  // A text cut to two lines on the card. The tooltip has all of it.
+  // The card's whole description.
   function cardText(text) {
-    return '<p class="card-text" title="' + esc(text) + '">' + esc(text) + '</p>';
+    return '<p class="card-text">' + esc(text) + '</p>';
   }
 
   // Every service as a chip, whose tooltip says what the service does, and a "+N" chip. fitChips
@@ -238,7 +240,7 @@
           '<span class="tile" aria-hidden="true">' + esc(initials(component.title)) + '</span>' +
           '<span class="row-main"><span class="row-title"><span class="card-title">' + esc(component.title) + '</span>' +
           serviceChips(servicesOf(component, on)) + '</span>' +
-          '<span class="row-text" title="' + esc(component.description) + '">' + esc(component.description) + '</span></span>' +
+          '<span class="row-text">' + esc(component.description) + '</span></span>' +
           '<span class="row-status">' + status + adds + '</span>' +
           check +
           '</label>';
@@ -375,15 +377,13 @@
         (added ? '<div class="added-models">' + added + '</div>' : '') + '</div>' +
         '<div class="field">' + renderAdder(provider.id, path ? path + '…' : 'Model ID') + '</div></div>';
     }
-    // The type label above the name: how many models the provider lists, and that any other ID works.
-    const count = provider.models.length;
-    const label = count ? count + (count === 1 ? ' model' : ' models') + ' · any ID' : 'Any model ID';
+    // Off, the provider is a card in the grid, and a click anywhere on it turns it on. On, it takes
+    // the whole row for its fields and models, and its head turns it off. No type label: the name
+    // says enough.
     const toggle = '<span class="switch"><input type="checkbox" data-provider-toggle="' + listed.id + '" data-key="provider-' + listed.id + '"' +
       (on ? ' checked' : '') + ' aria-label="' + esc(listed.title) + '"><span></span></span>';
-    // Off, the provider is a card in the grid, and a click anywhere on it turns it on. On, it takes
-    // the whole row for its fields and models, and its head turns it off.
-    if (!on) return '<label class="card provider">' + cardHead('provider', label, listed.title, toggle) + cardText(listed.help) + '</label>';
-    return '<div class="card card--wide card--open provider">' + cardHead('provider', label, listed.title, toggle, 'label') + body + '</div>';
+    if (!on) return '<label class="card provider">' + cardHead('provider', '', listed.title, toggle) + cardText(listed.help) + '</label>';
+    return '<div class="card card--wide card--open provider">' + cardHead('provider', '', listed.title, toggle, 'label') + body + '</div>';
   }
 
   function renderModels() {
