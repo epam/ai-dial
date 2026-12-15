@@ -66,6 +66,50 @@
   height: 3rem;
 }
 
+/* The Configuration Wizard entry in the navbar: a wand icon, round and sized like the theme toggle
+   next to it. Its label is only for screen readers there. In the menu drawer of narrow screens,
+   the icon comes with its label. */
+.navbar__item.navbar-wizard-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0 0.25rem;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ifm-navbar-link-color);
+  transition: background-color var(--ifm-transition-fast);
+}
+
+.navbar__item.navbar-wizard-link:hover {
+  background-color: var(--ifm-color-emphasis-200);
+  color: var(--ifm-navbar-link-color);
+}
+
+.navbar__item.navbar-wizard-link.navbar__link--active {
+  color: var(--ifm-navbar-link-active-color);
+}
+
+.navbar__item.navbar-wizard-link .navbar-wizard-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.menu__link.navbar-wizard-link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.navbar-wizard-icon {
+  flex: none;
+}
+
 .iframe-video {
   width: 100%;
   aspect-ratio: 16/9;

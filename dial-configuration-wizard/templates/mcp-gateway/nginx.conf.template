@@ -1,0 +1,114 @@
+# Routing from epam/ai-dial-mcp-gateway 0.1.0 (comments omitted).
+# https://github.com/epam/ai-dial-mcp-gateway/blob/0.1.0/router/nginx.conf
+# Only the public origin is templated; keep routing matched to the image release.
+worker_processes auto;
+events {
+    worker_connections 1024;
+}
+http {
+    access_log off;
+    error_log /dev/stderr warn;
+    upstream core {
+        server core:8080;
+    }
+    upstream gateway {
+        server 127.0.0.1:8091;
+    }
+    map $status $mcp_challenge {
+        default "";
+        401     'Bearer resource_metadata="$mcp_origin/.well-known/oauth-protected-resource/dial/$tseg/mcp"';
+    }
+    map $status $apps_mcp_challenge {
+        default "";
+        401     'Bearer resource_metadata="$mcp_origin/.well-known/oauth-protected-resource/apps/$aseg/mcp"';
+    }
+    map $request_uri $dial_target {
+        default "";
+        "~^/dial/(?<tseg>(?:[A-Za-z0-9_~.-]|%[0-9A-Fa-f][0-9A-Fa-f])*(?:[A-Za-z0-9_~-]|%[0-9A-Fa-f][0-9A-Fa-f])(?:/(?:[A-Za-z0-9_~.-]|%[0-9A-Fa-f][0-9A-Fa-f])*(?:[A-Za-z0-9_~-]|%[0-9A-Fa-f][0-9A-Fa-f]))*)/mcp(\?.*)?$" /v1/toolset/$tseg/mcp;
+    }
+    map $request_uri $apps_target {
+        default "";
+        "~^/apps/(?<aseg>(?:[A-Za-z0-9_~.-]|%[0-9A-Fa-f][0-9A-Fa-f])*(?:[A-Za-z0-9_~-]|%[0-9A-Fa-f][0-9A-Fa-f])(?:/(?:[A-Za-z0-9_~.-]|%[0-9A-Fa-f][0-9A-Fa-f])*(?:[A-Za-z0-9_~-]|%[0-9A-Fa-f][0-9A-Fa-f]))*)/mcp(\?.*)?$" /v1/deployments/$aseg/mcp;
+    }
+    map $request_uri $core_prm_raw {
+        default "";
+        "~^/\.well-known/oauth-protected-resource/v1/(?:toolset|deployments)/[^?]+/mcp(?:\?.*)?$" 1;
+    }
+    map $request_uri $wk_raw_spelling {
+        default "";
+        "~^/(?:(?:\.|%2[Ee])?(?:/|%2[Ff]))*(?:\.|%2[Ee])(?:w|%77)(?:e|%65)(?:l|%6[Cc])(?:l|%6[Cc])(?:-|%2[Dd])(?:k|%6[Bb])(?:n|%6[Ee])(?:o|%6[Ff])(?:w|%77)(?:n|%6[Ee])(?:/|%2[Ff]|\?|$)" 1;
+    }
+    server {
+        listen 8090;
+        large_client_header_buffers 4 8k;
+        client_max_body_size 16384;
+        set $mcp_origin "http://localhost:${MCP_GATEWAY_PORT}";
+        location = /healthz {
+            proxy_pass http://gateway/healthz;
+        }
+        location = /.well-known/oauth-authorization-server {
+            proxy_pass http://gateway;
+        }
+        location ~ ^/\.well-known/(oauth-authorization-server|openid-configuration)(/|\z) {
+            proxy_pass http://gateway;
+        }
+        location ~ ^/\.well-known/oauth-protected-resource/dial/ {
+            proxy_pass http://gateway;
+        }
+        location ~ ^/\.well-known/oauth-protected-resource/apps/ {
+            proxy_pass http://gateway;
+        }
+        location ~ ^/\.well-known/oauth-protected-resource/v1/(toolset|deployments)/.+/mcp$ {
+            if ($core_prm_raw = "") {
+                rewrite ^ /.well-known/ last;
+            }
+            proxy_pass http://core;
+        }
+        location = /.well-known {
+            default_type application/json;
+            add_header X-Content-Type-Options nosniff always;
+            return 404 '{"detail":"Not Found"}';
+        }
+        location /.well-known/ {
+            default_type application/json;
+            add_header X-Content-Type-Options nosniff always;
+            return 404 '{"detail":"Not Found"}';
+        }
+        location ~ ^/dial/(callback|consent|jwks\.json|authorize|token|register|revoke)(/|$) {
+            proxy_pass http://gateway;
+        }
+        location ~ ^/dial/ {
+            if ($dial_target = "") {
+                return 404;
+            }
+            proxy_pass http://core$dial_target$is_args$args;
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_hide_header WWW-Authenticate;
+            add_header WWW-Authenticate $mcp_challenge always;
+        }
+        location ~ ^/apps/ {
+            if ($apps_target = "") {
+                return 404;
+            }
+            proxy_pass http://core$apps_target$is_args$args;
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_hide_header WWW-Authenticate;
+            add_header WWW-Authenticate $apps_mcp_challenge always;
+        }
+        location / {
+            if ($wk_raw_spelling != "") {
+                rewrite ^ /.well-known/ last;
+            }
+            proxy_pass http://core;
+            proxy_buffering off;
+            proxy_request_buffering off;
+        }
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
