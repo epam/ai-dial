@@ -1,116 +1,46 @@
 ---
 name: admin-guide-sync
 description: >-
-  Keep the DIAL Admin User Guide (docs_v2/5.administering-dial/) in sync with the
-  DIAL Admin component versions each DIAL platform release ships. Admin spans five
-  source repos (admin-frontend, deployment-manager-backend, evaluation-framework-backend,
-  evaluation-metrics, and the deprecating admin-backend). Detects what changed between
-  the guide's pinned baseline and a new release, verifies against source at the pinned
-  tags, writes the text updates, flags screenshots for human recapture, and opens a PR.
-  Runs automatically (DIAL release) or manually ("is the admin guide stale?", "update
-  the admin guide for 1.48", "catch the admin guide up"). Adapted from chat-guide-sync.
-  Hands prose conventions to docs-page-writer.
-compatibility: >-
-  Python 3 with PyYAML. git (shallow-fetches component tags; no local clone needed).
-  Multi-repo: resolve/detect/gather iterate over the five repos in manifest.yaml.
+  Use when researching, updating, writing, or reviewing the DIAL Admin user
+  guide or Administering DIAL section in docs_v2/6.administering-dial-new/.
+  Covers release and date-window updates, individual guide pages, and
+  guide-wide reviews. Do not use for unrelated DIAL services documentation.
 ---
 
-# DIAL Admin User Guide Sync
+# DIAL Admin User Guide
 
-Keeps `docs_v2/5.administering-dial/` current against the DIAL Admin component
-versions a DIAL release ships. Same engine as `chat-guide-sync`, generalized from
-one source repo to **five**.
+Keep the Admin user guide accurate, complete, usable, and consistent. This skill owns Admin **user-guide** work, not shared documentation processes. Its current guide root is `docs_v2/6.administering-dial-new/`; confirm the current sidebar and actual files before targeting a page. A request to update, write, research, or review that guide is in scope, whether it names a release, a time window, a feature, or a page.
 
-## What's different from chat-guide-sync (read first)
+## Required references
 
-1. **Five source repos, not one.** `manifest.yaml` has a `repos:` list; versions,
-   baselines, and per-page `sources` are all keyed by repo. The scripts must iterate
-   over repos (see "Scripts need generalizing" below).
-2. **The guide is far behind** (baseline ~2026-06-04, ~4 months stale). Before normal
-   release-to-release syncing can work, a **one-time catch-up** is needed to bring it
-   to the current app and establish correct per-repo baselines. That is Phase 0-4 of
-   `references/catch-up-plan.md` and must happen first.
-3. **An old guide exists as a consultation reference** (`docs/tutorials/3.admin`,
-   never updated). Consult it when source or the app leaves something unclear or a
-   feature seems missing, and adapt the understanding into the new guide's own
-   structure. Do NOT port it page-by-page — the new guide is structured differently.
-   It can be deprecated later by an explicit decision.
+- Read [writing and formatting](references/writing-and-formatting.md) and [review](references/review.md) before proposing or making Admin guide changes. Apply the approved rules to existing pages as well as new content.
+- Read [research](references/research.md) for release or date-window work and whenever a change requires product research.
+- Project-level instructions and explicit user instructions take precedence. If another applicable workflow conflicts or a dependency cannot be reconciled safely, report it; do not change shared skills, plugins, settings, scripts, or unrelated documentation to resolve it.
 
-## Modes & actions (same as chat)
+## Workflow
 
-- **auto** (DIAL release -> PR) / **manual** (you drive it).
-- `verify-only` (detect + report), `update` (detect + write changed pages + PR),
-  `rebuild` (named scope, no detector).
+1. Establish the requested target and scope: release or date-window update, individual page, full-guide review, or explicit UI-versus-docs review. Compare the current sidebar and guide files with `manifest.yaml`; report new, moved, removed, and unmapped pages. Identify uncertain baselines or unavailable evidence rather than guessing.
+2. For release or date-window work, follow the staged flow: discover relevant components and covered/target versions; review release notes and available annotated release messages; identify changed source and candidate pages; gather evidence across relevant components; then reconcile each item. Use manifest mappings only as verified research leads, not proof of completeness. Report unmapped files, components, pages, and unresolved evidence; do not treat them as no changes.
+3. Read the affected pages. Research relevant behavior in source, including cross-component and cross-page impacts, as described in `references/research.md`. For each relevant change, reconcile what is already covered, what needs an update, what is not applicable, and what remains unresolved.
+4. Present a concise proposal with affected passages, changes, and local source file paths and line ranges. Do not cite merge requests, issues, or mutable branch links as proof; do not use source-code links in guide content or commit-pinned source links in proposals. Wait for explicit approval before any file is edited or created.
+5. Apply only approved changes. Follow the page-type, writing, formatting, and source rules, preserving correct content. Review each changed page using `references/review.md`, check relevant local links, and report unresolved items and checks not performed. When a page is added, moved, or removed, propose the corresponding manifest inventory and mapping updates; make them only with explicit approval. Record unknown mappings as unverified rather than inventing them.
 
-## Pipeline (per repo, then merged)
+A release-delta review covers relevant changes and affected workflows; it is not automatically a full UI audit. A full-guide consistency review covers the whole Admin guide in approved batches and includes a separately proposed Governance overview. An explicitly requested UI-versus-docs review walks the requested UI completely and reconciles it with source and docs; if the UI cannot be used, report the limit and do not claim that review is complete.
 
-```
-DIAL release
-  -> resolve_version: the 5 admin component versions from upgrade-to-<N>.md
-  -> changelog.py: per-version tag-annotation changelog per repo  <-- PRIMARY targeting
-  -> per repo: fetch, diff baseline..release                     <-- authoritative detail
-  -> map changed paths -> affected guide pages (manifest sources)
-  -> merge into one work list
-  -> gather evidence (per page, across repos)
-  -> agent reconcile + write  (references/m2-verify-and-write.md)
-  -> PR (assemble_pr.py)
-```
+## Optional local tools
 
-**Targeting signal (learned the hard way): read the component changelog first.**
-Each admin component publishes its release notes as the ANNOTATED GIT TAG message
-(`changelog.py`) -- a developer-written, feature-scoped list per version, e.g.
-"(Toolsets) support Model Serving containers as toolset source". That is the signal
-that tells the agent WHAT changed and where to look. The `git diff` is the
-authoritative detail, but it must be read GUIDED by the changelog -- do not try to
-infer user-visible changes from a raw multi-hundred-line diff alone (that under-reports;
-it missed a whole auth rework in testing). `openspec/specs` is a weak signal for this
-catch-up because it was incomplete at the 0.16.0 baseline.
+- `scripts/resolve_version.py` reads an explicitly selected local upgrade guide and lists all main components, including those not in the manifest. A missing entry is not proof that a component was not shipped.
+- `scripts/changelog.py` reads only locally available tag annotations. Treat missing tags, unknown baselines, and locally incomplete history as unresolved; verify release lineage and source independently.
+- `scripts/detect.py` compares available local tags and reports candidate pages, unmatched paths, repository errors, unverified mappings, and page-inventory differences. `repo_paths` can identify repository-relative files or directory subtrees across multiple roots. An endpoint diff can miss intermediate changes or reversions; reconcile the entire interval and check the sidebar separately.
+- `scripts/gather.py` reads a detector JSON report and writes complete path lists to standard output. `--include-diffs` adds untruncated local diffs; `--out` creates a new output file only when explicitly requested and never overwrites an existing file. The script does not fetch source.
+- `scripts/assemble_pr.py` formats Admin page records with full paths; it does not create a PR, commit, or push. It writes a file only when `--out` is explicitly requested and never overwrites one.
 
-## Scripts (multi-repo — built)
+Ask before running any script. Manifest-reading tools use PyYAML when available, or an installed Ruby with Psych and JSON as a fallback. Check dependencies and validate behavior for the requested target before relying on output. These tools do not prove source freshness, relevance, or guide completeness; report unverified items. Never install dependencies without explicit permission.
 
-- `resolve_version.py` — all five `ai-dial-admin-*: X.Y.Z` versions from the upgrade doc.
-- `changelog.py` — per-version tag-annotation changelog per repo across a span. The
-  primary targeting signal (see pipeline above).
-- `detect.py` — per repo, fetch + diff baseline..target, route changed paths to pages.
-- `gather.py` — per-page evidence bundles grouped by repo (specs/code/labels;
-  all-new repos contribute a spec inventory).
-- `assemble_pr.py` — PR body (unchanged from chat; operates on agent records).
-- `crop.py` / `mask.py` — screenshot reframe / redaction (M3 capture).
+## Boundaries and efficiency
 
-## Hard constraints (same as chat)
-
-- Never commit/push beyond the PR branch the pipeline may open. Humans own merges.
-- Never install/upgrade packages.
-- Self-contained; only external reuse is `docs-page-writer` for prose.
-- Text only in V1; screenshots are flagged for a human (Recapture list).
-- Never write an unverified claim as fact; live-only facts go in the Flag list.
-- Output stays inside `docs_v2/5.administering-dial/`.
-
-## After a successful sync
-
-Bump each repo's `baseline` in `manifest.yaml` to the synced release's versions, in
-the same PR.
-
-## Key paths
-
-- `manifest.yaml` — five repos + 20 pages + per-repo baselines + per-page sources
-  (baselines and sources are filled during catch-up).
-- `references/catch-up-plan.md` — THE plan to run first: baseline discovery + the
-  one-time catch-up to the current app.
-- `references/page-review-checklist.md` — **the enforced per-page GATE for UI-vs-docs
-  review passes.** Open it and work through it before touching any page (load lessons →
-  live UI walk → reconcile → write → mark screenshots → record).
-- `scripts/changelog.py` — per-version component changelog (primary targeting signal).
-- `references/m2-verify-and-write.md` — verify-and-write contract + PR format (generic;
-  reads "chat" in places — treat as the pattern, applies here too).
-- `references/capture-and-prose.md` — screenshot discipline (M3) + write lessons.
-- `scripts/*.py` — resolve/detect/gather/assemble (need multi-repo generalization) +
-  crop/mask.
-
-## Not yet built
-
-- Multi-repo generalization of the scripts (see above).
-- Phase 0 baseline discovery and the one-time catch-up (catch-up-plan.md).
-- Per-page source maps in the manifest.
-- Automation mechanics (trigger, PR open, agent-in-CI) — same remaining work as
-  chat-guide-sync; mirror its `automation-todo.md` once catch-up is done.
+- Work on the Admin guide only. Read related pages in other sections when needed for context; report impacts there instead of editing them. Any necessary sidebar or other structural change requires an explicit, source-backed proposal and approval.
+- Treat the manifest's page inventory as provisional. Its unverified mappings, historical repo entries, baselines, signals, and `legacy_pages` are leads, not current instructions or proof of coverage. The historical handoff and older write/capture references are not current instructions. Do not run scripts by default; validate their assumptions for the task and obtain separate approval before execution.
+- Reuse evidence, investigate affected paths and workflows, and preserve existing work. Ask before launching subagents, changing model or effort, or expanding unexpectedly large research. Do not sacrifice verification or requested full-UI review depth to save tokens.
+- Do not create or modify files, fetch into local repositories, install or upgrade dependencies, run a build, commit, push, or open a PR without explicit permission. For a structural change, the repository requires a build: ask the user to run it or explicitly authorize it, and report validation incomplete until it succeeds.
+- Do not invent facts or silently drop correct information. Do not add source-code links or release tags or version numbers to guide text. Report the limits of local file-and-line evidence and any unverified rendering, source, UI, or links. Never claim checks passed when they were not run.

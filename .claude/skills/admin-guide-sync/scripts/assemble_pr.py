@@ -1,106 +1,75 @@
 #!/usr/bin/env python3
-"""
-PR-body assembler for M2.
+"""Format Admin guide update records as a concise report.
 
-Takes the agent's per-page records (what it did, what to recapture, what to flag)
-and formats them into the fixed, concise PR body: three buckets, counts in the
-subtitle, one line per item, empty sections omitted. Deterministic, so every PR
-looks the same whether CI or a human ran the sync.
-
-The agent produces the records; this script owns the shape (humans won't read a
-lot -- see references/m2-verify-and-write.md). Evidence stays in the diff and the
-inline screenshot markers, NOT here.
-
-Records JSON schema:
-    {
-      "from": "1.0.4", "to": "1.0.7", "release": "1.48",   # release optional
-      "pages": [
-        {"file": "3.catalog/3.toolsets.md",
-         "done":      ["auth labels Log in->Connect; added API-key path"],
-         "recapture": ["details panel (shows old 'Log in')"],
-         "flag":      []}
-      ]
-    }
-
-Usage:
-    python assemble_pr.py records.json
-    python assemble_pr.py records.json --out pr-body.md
-    cat records.json | python assemble_pr.py -
+The report uses full page paths. It does not open a PR, commit, or push. Output
+goes to standard output unless an explicit new --out file is requested.
 """
 
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 
 
-def short(page_file):
-    """'3.catalog/3.toolsets.md' -> 'toolsets.md' (basename, numeric prefix stripped)."""
-    base = page_file.rsplit("/", 1)[-1]
-    return re.sub(r"^\d+\.", "", base)
-
-
 def bucket_lines(pages, key):
-    """[(page, item)] flattened across pages for one bucket, in page order."""
-    out = []
-    for p in pages:
-        for item in p.get(key, []) or []:
-            out.append(f"- {short(p['file'])} — {item}")
-    return out
+    lines = []
+    for page in pages:
+        if not isinstance(page, dict) or not isinstance(page.get("file"), str):
+            raise ValueError("Each page record must contain its full file path")
+        items = page.get(key, []) or []
+        if not isinstance(items, list) or any(not isinstance(item, str) for item in items):
+            raise ValueError(f"Page {page['file']} has invalid {key} entries")
+        lines.extend(f"- {page['file']} — {item}" for item in items)
+    return lines
 
 
 def assemble(records):
-    frm = records.get("from", "?")
-    to = records.get("to", "?")
-    release = records.get("release")
+    if not isinstance(records, dict) or not isinstance(records.get("pages", []), list):
+        raise ValueError("Records must be an object with a pages list")
     pages = records.get("pages", [])
-
     done = bucket_lines(pages, "done")
     recap = bucket_lines(pages, "recapture")
-    flag = bucket_lines(pages, "flag")
-
-    pages_updated = sum(1 for p in pages if p.get("done"))
-
-    title = f"## Synced to chat {to}"
-    if release:
-        title += f" (DIAL {release})"
-
+    flags = bucket_lines(pages, "flag")
+    release = records.get("release")
+    title = "## DIAL Admin guide update" + (f" (DIAL {release})" if release else "")
+    pages_updated = sum(1 for page in pages if page.get("done"))
     subtitle = (f"{pages_updated} page{'s' if pages_updated != 1 else ''} updated"
-                f" · {len(recap)} need screenshots · {len(flag)} flagged")
-
-    out = [title, subtitle, ""]
-
-    if not (done or recap or flag):
-        out.append("No page changes required for this version.")
-        return "\n".join(out)
-
-    if done:
-        out += ["## Done"] + done + [""]
-    if recap:
-        out += [f"## Recapture ({len(recap)})"] + recap + [""]
-    if flag:
-        out += [f"## Flag ({len(flag)})"] + flag + [""]
-
-    return "\n".join(out).rstrip() + "\n"
-
-
-def main():
-    ap = argparse.ArgumentParser(description="Assemble the M2 PR body from agent records.")
-    ap.add_argument("records", help="Records JSON file, or '-' for stdin.")
-    ap.add_argument("--out", help="Write the PR body here instead of stdout.")
-    args = ap.parse_args()
-
-    raw = sys.stdin.read() if args.records == "-" else Path(args.records).read_text(encoding="utf-8")
-    records = json.loads(raw)
-    body = assemble(records)
-
-    if args.out:
-        Path(args.out).write_text(body, encoding="utf-8")
-        print(f"PR body -> {args.out}")
+                f" · {len(recap)} need screenshots · {len(flags)} flagged")
+    lines = [title, subtitle, ""]
+    if not (done or recap or flags):
+        lines.append("No page changes recorded." if records.get("complete") is True
+                     else "No page changes recorded; review completeness is unverified.")
     else:
-        sys.stdout.write(body)
+        if done:
+            lines.extend(["## Done", *done, ""])
+        if recap:
+            lines.extend([f"## Recapture ({len(recap)})", *recap, ""])
+        if flags:
+            lines.extend([f"## Flag ({len(flags)})", *flags, ""])
+        if records.get("complete") is not True:
+            lines.append("Review completeness is unverified.")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("records", help="Records JSON file, or - for standard input")
+    parser.add_argument("--out", help="Write a new file; never overwrites or creates a parent directory")
+    args = parser.parse_args(argv)
+    try:
+        raw = sys.stdin.read() if args.records == "-" else Path(args.records).read_text(encoding="utf-8")
+        body = assemble(json.loads(raw))
+        if args.out:
+            with Path(args.out).open("x", encoding="utf-8") as output:
+                output.write(body)
+            print(f"Report written to {args.out}", file=sys.stderr)
+        else:
+            sys.stdout.write(body)
+        return 0
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
