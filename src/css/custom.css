@@ -195,9 +195,8 @@ h5 {
   background-color: transparent;
 }
 
-/* DIAL Chat User Guide: the two lowest heading levels read as bold paragraph text. */
-html[class*="docs-doc-id-chat-user-guide-new/"] .theme-doc-markdown h5,
-html[class*="docs-doc-id-chat-user-guide-new/"] .theme-doc-markdown h6 {
+/* DIAL Chat User Guide: the lowest heading level reads as bold paragraph text. */
+html[class*="docs-doc-id-chat-user-guide/"] .theme-doc-markdown h6 {
   font-size: var(--ifm-font-size-base);
   font-weight: var(--ifm-font-weight-bold);
 }
