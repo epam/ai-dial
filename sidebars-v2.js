@@ -1942,6 +1942,38 @@ const allSections = [
         },
         {
           "type": "category",
+          "label": "DIAL Analytics MCP",
+          "items": [
+            {
+              "type": "doc",
+              "id": "services/analytics-mcp/index",
+              "label": "Overview"
+            },
+            {
+              "type": "category",
+              "label": "Configuration",
+              "items": [
+                {
+                  "type": "doc",
+                  "id": "services/analytics-mcp/configuration/index",
+                  "label": "Overview"
+                },
+                {
+                  "type": "doc",
+                  "id": "services/analytics-mcp/configuration/environment-variables",
+                  "label": "Environment variables"
+                },
+                {
+                  "type": "doc",
+                  "id": "services/analytics-mcp/configuration/security-and-observability",
+                  "label": "Security and observability"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "category",
           "label": "DIAL Evaluations",
           "items": [
             {

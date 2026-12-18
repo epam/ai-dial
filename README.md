@@ -109,6 +109,7 @@ DIAL Analytics turns DIAL usage logs into governed, queryable analytics data. It
 |---|---|
 | [DIAL Analytics](https://github.com/epam/ai-dial-analytics) | Analytics Data Access Service (ADAS). Ingests DIAL usage logs from blob storage into ClickHouse and serves governed queries over them through a query DSL, SQL over REST, and Arrow Flight SQL |
 | [DIAL Analytics Enrichment Runner](https://github.com/epam/ai-dial-analytics-enrichment-runner) | Adds computed columns to DIAL Analytics data, such as the topic or sentiment of a message or a summary of a chat session, using an LLM or SQL |
+| [DIAL Analytics MCP](https://github.com/epam/ai-dial-analytics-mcp) | MCP server (`adas-mcp`) that exposes the DIAL Analytics API as tools for AI agents: catalog discovery, SQL validation and optional execution, and management of tables, pipelines, saved queries, and dashboards |
 
 ### Deployment and operations
 
