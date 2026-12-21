@@ -16,9 +16,9 @@
 
 
 
-<script src="https://app.termly.io/resource-blocker/ee6eaad1-eb8b-4d84-9528-1c504269dd62?autoBlock=on"></script><link rel="stylesheet" href="/assets/css/styles.0060ea1e.css">
-<script src="/assets/js/runtime~main.2275c6e5.js" defer="defer"></script>
-<script src="/assets/js/main.20eab205.js" defer="defer"></script>
+<script src="https://app.termly.io/resource-blocker/ee6eaad1-eb8b-4d84-9528-1c504269dd62?autoBlock=on"></script><link rel="stylesheet" href="/assets/css/styles.c0c99f1a.css">
+<script src="/assets/js/runtime~main.25c5ea70.js" defer="defer"></script>
+<script src="/assets/js/main.1554b353.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
 <svg style="display: none;"><defs>
@@ -38,8 +38,9 @@ every call DIAL made to answer it, down to the request and response of each call
 <div class="theme-admonition theme-admonition-note admonition_xJq3 alert alert--secondary"><div class="admonitionHeading_Gvgb"><span class="admonitionIcon_Rf37"><svg viewBox="0 0 14 16"><path fill-rule="evenodd" d="M6.3 5.69a.942.942 0 0 1-.28-.7c0-.28.09-.52.28-.7.19-.18.42-.28.7-.28.28 0 .52.09.7.28.18.19.28.42.28.7 0 .28-.09.52-.28.7a1 1 0 0 1-.7.3c-.28 0-.52-.11-.7-.3zM8 7.99c-.02-.25-.11-.48-.31-.69-.2-.19-.42-.3-.69-.31H6c-.27.02-.48.13-.69.31-.2.2-.3.44-.31.69h1v3c.02.27.11.5.31.69.2.2.42.31.69.31h1c.27 0 .48-.11.69-.31.2-.19.3-.42.31-.69H8V7.98v.01zM7 2.3c-3.14 0-5.7 2.54-5.7 5.68 0 3.14 2.56 5.7 5.7 5.7s5.7-2.55 5.7-5.7c0-3.15-2.56-5.69-5.7-5.69v.01zM7 .98c3.86 0 7 3.14 7 7s-3.14 7-7 7-7-3.12-7-7 3.14-7 7-7z"></path></svg></span>note</div><div class="admonitionContent_BuS1"><p>Sessions is a [Preview] feature, shown when <code>ANALYTICS_ENABLED</code> and <code>ANALYTICS_SESSIONS_ENABLED</code> are
 set. <strong>Insights</strong> come from an enrichment <a class="" href="/administering-dial-new/analytics/pipelines">pipeline</a>. Sessions that the
 pipeline has not processed show no insights.</p></div></div>
-<p><img decoding="async" loading="lazy" alt="Analytics sessions" src="/assets/images/sessions-489d310a57bfbf19995b985724db4ae2.png" width="1903" height="604" class="img_ev3q"></p>
+<p><img decoding="async" loading="lazy" alt="Analytics sessions" src="/assets/images/sessions-2ba2fb1aec824abe4cd433eede154deb.png" width="1906" height="901" class="img_ev3q"></p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="key-terms">Key terms<a href="#key-terms" class="hash-link" aria-label="Direct link to Key terms" title="Direct link to Key terms" translate="no">​</a></h2>
+<p>The following terms describe how Sessions organizes conversations and calls:</p>
 <table><thead><tr><th>Term</th><th>Meaning</th></tr></thead><tbody><tr><td><strong>Session</strong></td><td>One chat conversation, made of one or more turns.</td></tr><tr><td><strong>Turn</strong></td><td>One request in the conversation: a user message and the answer to it. A turn is the same thing as a <strong>trace</strong>, so the <strong>Turns</strong> count is the number of traces.</td></tr><tr><td><strong>Trace</strong></td><td>Everything DIAL did to answer one request. For example, an application receives the request, calls a model, and the model calls a toolset.</td></tr><tr><td><strong>Span</strong></td><td>One call recorded by DIAL Core inside a trace: a request to a model, an application, a toolset (MCP) server, or an embedding deployment. Each row in the span tree is one span.</td></tr><tr><td><strong>Root span</strong></td><td>The first call of a trace, made by the client. It has no parent. The trace list shows one card per root span.</td></tr><tr><td><strong>Child span</strong></td><td>A call made by another span. It is nested under its parent in the span tree.</td></tr><tr><td><strong>Own</strong> vs <strong>chain</strong></td><td><em>Own</em> figures (tokens, cost) belong to that one span. <em>Chain</em> figures cover the span and every call it triggered. An application span can show no own cost while its chain cost is high, because the cost was incurred by the models and tools it called.</td></tr></tbody></table>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="sessions-list">Sessions list<a href="#sessions-list" class="hash-link" aria-label="Direct link to Sessions list" title="Direct link to Sessions list" translate="no">​</a></h2>
 <p>The line under the title shows which tables the view reads: <code>sessions</code>, the <code>session_insights</code> enrichment,
@@ -50,18 +51,20 @@ has.</p>
 <strong>Cost</strong>. They are exact figures for the whole period. Search, column filters, and the feedback filter
 narrow the grid but do not change the tiles.</p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="controls">Controls<a href="#controls" class="hash-link" aria-label="Direct link to Controls" title="Direct link to Controls" translate="no">​</a></h3>
+<p>Use the controls above the Sessions grid to set the time period, filter sessions, and choose visible columns:</p>
 <table><thead><tr><th>Control</th><th>Description</th></tr></thead><tbody><tr><td><strong>Search</strong></td><td>Filter by text across sessions and projects.</td></tr><tr><td><strong>Time Period</strong></td><td>The period the list and tiles cover.</td></tr><tr><td><strong>Feedback</strong></td><td><strong>All</strong> (default), 👍 (positive), 👎 (negative), or <strong>Rated</strong> (any rating). One option at a time.</td></tr><tr><td><strong>Columns</strong></td><td>Show or hide columns.</td></tr></tbody></table>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="grid">Grid<a href="#grid" class="hash-link" aria-label="Direct link to Grid" title="Direct link to Grid" translate="no">​</a></h3>
-<p>Columns are grouped into bands:</p>
-<table><thead><tr><th>Band</th><th>Column</th><th>What it tells you</th></tr></thead><tbody><tr><td><strong>Identity</strong></td><td><strong>Session</strong></td><td>The conversation&#x27;s title and id. The title comes from <a href="#read-the-insights" class="">insights</a>; without insights it shows <strong>—</strong> and you identify the session by its id.</td></tr><tr><td><strong>Identity</strong></td><td><strong>Activity</strong></td><td>When the session&#x27;s last request happened, and how long the session lasted. Sort by it to see the newest or the oldest conversations.</td></tr><tr><td><strong>Outcome</strong></td><td><strong>Turns</strong></td><td>How many requests the session has. A high count is a long conversation.</td></tr><tr><td><strong>Token usage</strong></td><td><strong>Tokens</strong></td><td>Total tokens processed in the session (input and output). Sort by it to find the heaviest conversations.</td></tr><tr><td><strong>Cost</strong></td><td><strong>Cost</strong></td><td>The session&#x27;s total cost as recorded by DIAL. Sort by it to find the most expensive conversations.</td></tr><tr><td><strong>Deployment</strong></td><td><strong>Deployments</strong></td><td>Every deployment that handled a call in the session: models, applications, toolsets, and embedding deployments. It is not a list of models only. Extra values show as a <strong>+N</strong> badge.</td></tr><tr><td><strong>Ratings</strong></td><td>👍 / 👎</td><td>How many positive and negative ratings users gave to responses in the session.</td></tr><tr><td>—</td><td><strong>Project</strong>, <strong>User</strong></td><td>Available from <strong>Columns</strong>. The project the session ran under, and the user who ran it.</td></tr></tbody></table>
+<p>The Sessions grid groups columns into the following bands:</p>
+<table><thead><tr><th>Column</th><th>Description</th><th>Band</th></tr></thead><tbody><tr><td><strong>Session</strong></td><td>The conversation&#x27;s title and id. The title comes from <a href="#read-the-insights" class="">insights</a>; without insights it shows <strong>—</strong> and you identify the session by its id.</td><td><strong>Identity</strong></td></tr><tr><td><strong>Activity</strong></td><td>When the session&#x27;s last request happened, and how long the session lasted. Sort by it to see the newest or the oldest conversations.</td><td><strong>Identity</strong></td></tr><tr><td><strong>Turns</strong></td><td>How many requests the session has. A high count is a long conversation.</td><td><strong>Outcome</strong></td></tr><tr><td><strong>Tokens</strong></td><td>Total tokens processed in the session (input and output). Sort by it to find the heaviest conversations.</td><td><strong>Token usage</strong></td></tr><tr><td><strong>Cost</strong></td><td>The session&#x27;s total cost as recorded by DIAL. Sort by it to find the most expensive conversations.</td><td><strong>Cost</strong></td></tr><tr><td><strong>Deployments</strong></td><td>Every deployment that handled a call in the session: models, applications, toolsets, and embedding deployments. It is not a list of models only. Extra values show as a <strong>+N</strong> badge.</td><td><strong>Deployment</strong></td></tr><tr><td><strong>👍 / 👎</strong></td><td>How many positive and negative ratings users gave to responses in the session.</td><td><strong>Ratings</strong></td></tr><tr><td><strong>Project</strong>, <strong>User</strong></td><td>Available from <strong>Columns</strong>. The project the session ran under, and the user who ran it.</td><td>—</td></tr></tbody></table>
 <p>The list is not limited to these. <strong>Columns</strong> also offers every field your instance&#x27;s schema reports,
 including insight fields such as title, summary, sentiment, topic, language, and resolution status. New
 insight fields appear automatically.</p>
 <p>Sorting and filtering run on the server across the whole result, not just the rows on screen:</p>
-<table><thead><tr><th>Column</th><th>Sort</th><th>Filter</th></tr></thead><tbody><tr><td>Session, Project, User</td><td>Yes</td><td>Text</td></tr><tr><td>Turns, Tokens, Cost</td><td>Yes</td><td>Number</td></tr><tr><td>Activity</td><td>Yes</td><td>None</td></tr><tr><td>Deployments, Topics</td><td>No</td><td>Text</td></tr><tr><td>Rating</td><td>No</td><td>None</td></tr></tbody></table>
+<table><thead><tr><th>Column</th><th>Sort</th><th>Filter</th></tr></thead><tbody><tr><td><strong>Session</strong>, <strong>Project</strong>, <strong>User</strong></td><td>Yes</td><td>Text</td></tr><tr><td><strong>Turns</strong>, <strong>Tokens</strong>, <strong>Cost</strong></td><td>Yes</td><td>Number</td></tr><tr><td><strong>Activity</strong></td><td>Yes</td><td>None</td></tr><tr><td><strong>Deployments</strong>, <strong>Topics</strong></td><td>No</td><td>Text</td></tr><tr><td><strong>Rating</strong></td><td>No</td><td>None</td></tr></tbody></table>
 <p>A session without an insight title shows <strong>—</strong> as its name. Its id is shown below.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="investigate-a-session">Investigate a session<a href="#investigate-a-session" class="hash-link" aria-label="Direct link to Investigate a session" title="Direct link to Investigate a session" translate="no">​</a></h2>
 <p>Use this to find out what a conversation was and whether it went well.</p>
+<p>To investigate a session:</p>
 <ol>
 <li class="">
 <p>Go to <strong>Analytics → Sessions</strong> and set <strong>Time Period</strong>.</p>
@@ -88,7 +91,7 @@ in descending order. To find a specific conversation, paste its id or title into
 </ol>
 <p><img decoding="async" loading="lazy" alt="Analytics session traces" src="/assets/images/session-traces-90a9037063a2237dce11ad951842ee31.png" width="1637" height="997" class="img_ev3q"></p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="read-the-insights">Read the insights<a href="#read-the-insights" class="hash-link" aria-label="Direct link to Read the insights" title="Direct link to Read the insights" translate="no">​</a></h2>
-<p>The <strong>Insights</strong> panel shows what an enrichment pipeline inferred about the conversation. It lists every
+<p>The <strong>Insights</strong> panel shows information about the conversation produced by an enrichment pipeline. It lists every
 field the enrichment provides, such as title, summary, sentiment, topic, language, and resolution status.
 The fields depend on how the pipeline is configured, so your instance may show more or fewer.</p>
 <p><img decoding="async" loading="lazy" alt="Analytics session insights" src="/assets/images/session-insights-426f6abf287f67a123d22d6b59d9584e.png" width="1641" height="993" class="img_ev3q"></p>
@@ -107,7 +110,7 @@ not processed this session. Check the <a class="" href="/administering-dial-new/
 </ul>
 <p>An empty field next to other filled fields can mean the enrichment pipeline found nothing, or that it did not run on
 that input.</p>
-<p>Insights are generated by a model. Treat them as a guide for where to look and confirm in the trace.</p>
+<p>When insights are generated by a model, treat them as a guide for where to look and confirm in the trace.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="drill-into-a-trace">Drill into a trace<a href="#drill-into-a-trace" class="hash-link" aria-label="Direct link to Drill into a trace" title="Direct link to Drill into a trace" translate="no">​</a></h2>
 <p>The <strong>Traces in this session</strong> list shows what DIAL did for each request. See <a href="#key-terms" class="">Key terms</a> for
 trace, span, and root span. Drill down when the session-level figures look wrong, for example a high cost,
@@ -133,6 +136,7 @@ different project than the session&#x27;s, for example when DIAL generates a con
 call with its own tokens and cost, and it counts in the session&#x27;s totals.</p>
 <p><img decoding="async" loading="lazy" alt="Analytics session trace" src="/assets/images/trace-be3e38af9821de98ed0422585714d747.png" width="1265" height="103" class="img_ev3q"></p>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="open-a-trace">Open a trace<a href="#open-a-trace" class="hash-link" aria-label="Direct link to Open a trace" title="Direct link to Open a trace" translate="no">​</a></h3>
+<p>To open a trace:</p>
 <ol>
 <li class="">Click a card, or its <strong>spans</strong> link. The trace opens in place of the list.</li>
 <li class="">Check the figures at the top. They cover the whole trace: <strong>Duration</strong> (time from the first call to the
@@ -177,6 +181,7 @@ and Performance.</li>
 <a class="" href="/administering-dial-new/analytics/queries">query</a>.</li>
 </ul>
 <h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="find-the-cause-of-a-problem">Find the cause of a problem<a href="#find-the-cause-of-a-problem" class="hash-link" aria-label="Direct link to Find the cause of a problem" title="Direct link to Find the cause of a problem" translate="no">​</a></h3>
+<p>To find the cause of a problem:</p>
 <ol>
 <li class="">Open the session and the trace that matches the complaint.</li>
 <li class="">Click <strong>failed</strong> to find the failing span, or look for the span with the longest duration or highest
