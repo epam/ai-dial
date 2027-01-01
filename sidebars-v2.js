@@ -1517,6 +1517,11 @@ const allSections = [
                   "type": "doc",
                   "id": "services/core/configuration/aliases",
                   "label": "Aliases"
+                },
+                {
+                  "type": "doc",
+                  "id": "services/core/configuration/routers",
+                  "label": "Routers"
                 }
               ]
             }
